@@ -27,4 +27,12 @@ pnpm-debug.log*
 Thumbs.db
 
 # Supabase SQL schemas & migrations
+supabase/001_schema.sql
+supabase/002_keyword_positions_and_dual_search.sql
+supabase/003_import_sanitization_and_security.sql
+supabase/004_staging_and_click_analytics.sql
+supabase/005_onboarding_and_mobile_auth.sql
+supabase/006_intent_and_signup_checks.sql
+supabase/COMPLETE_SINGLE_FIX.sql
+supabase/cleanup_test_only_companies.sql
 supabase/*.sql
