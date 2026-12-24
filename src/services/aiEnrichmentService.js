@@ -15,6 +15,11 @@ export const aiEnrichmentService = {
     productNames = [],
     allCategories = []
   }) {
+    // TODO: Future server-side AI upgrade — call a Supabase Edge Function here:
+    //   const { data } = await supabase.functions.invoke('ai-listing-draft', {
+    //     body: { companyName, businessType, area, selectedCategoryNames, productNames }
+    //   });
+    // Keeping local template & keyword tier generator below until Edge Function is deployed.
     const cleanName = companyName.trim() || 'Coimbatore Enterprise';
     const cleanArea = area.trim() || 'Coimbatore';
 
@@ -86,6 +91,10 @@ export const aiEnrichmentService = {
   },
 
   scoreEnquiryLead({ subject = '', message = '', productName = '' }) {
+    // TODO: Future server-side AI upgrade — call a Supabase Edge Function here:
+    //   const { data } = await supabase.functions.invoke('ai-score-enquiry', {
+    //     body: { subject, message, productName }
+    //   });
     const text = `${subject} ${message} ${productName}`.toLowerCase();
     let score = 50;
     const tags = [];

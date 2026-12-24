@@ -1,3 +1,86 @@
+/* ============================================================================
+   KovaiGrowth Multi-Device Responsive Breakpoints
+   Covers:
+   - Extra Small Mobiles (<= 375px)
+   - Small & Medium Mobiles (376px - 575px)
+   - Large Mobiles / Phablets (576px - 767px)
+   - Tablets (768px - 991px)
+   - Small Laptops (992px - 1199px)
+   - Standard Laptops (1200px - 1399px)
+   - Big Laptops & Desktops (1400px - 1799px)
+   - Big Desktops & Full-HD Android TV (1800px - 2559px)
+   - Big Android TVs & 4K Displays (>= 2560px and >= 3200px)
+   ============================================================================ */
+
+/* 1. Large Desktops & 1080p Android TV (1800px - 2559px) */
+@media (min-width: 1800px) {
+  :root {
+    --container-max: 1620px;
+    --header-height: 78px;
+    --sidebar-width: 300px;
+  }
+
+  html {
+    font-size: 17.5px;
+  }
+
+  .container {
+    padding-inline: clamp(1.5rem, 3vw, 3.5rem);
+  }
+}
+
+/* 2. Big Android TV / Ultra-Wide & 4K Displays (>= 2560px) */
+@media (min-width: 2560px) {
+  :root {
+    --container-max: min(90vw, 2240px);
+    --header-height: 86px;
+    --sidebar-width: 330px;
+  }
+
+  html {
+    font-size: 20px;
+  }
+
+  .container {
+    padding-inline: clamp(2rem, 3.5vw, 4.5rem);
+  }
+}
+
+@media (min-width: 3200px) {
+  :root {
+    --container-max: min(88vw, 2800px);
+  }
+
+  html {
+    font-size: 22px;
+  }
+}
+
+/* Android TV / Keyboard D-Pad Remote Focus Ring Clarity */
+@media (min-width: 1600px) {
+  :is(a, button, input, select, textarea, summary):focus-visible {
+    outline: 3px solid var(--color-primary);
+    outline-offset: 3px;
+    box-shadow: 0 0 0 6px var(--focus-ring-color);
+  }
+}
+
+/* 3. Big Laptops & Standard Desktops (1400px - 1799px) */
+@media (min-width: 1400px) and (max-width: 1799.98px) {
+  :root {
+    --container-max: 1340px;
+  }
+}
+
+/* 4. Small Laptops (992px - 1199px) */
+@media (min-width: 992px) and (max-width: 1199.98px) {
+  :root {
+    --container-max: 980px;
+    --sidebar-width: 235px;
+  }
+}
+
+/* 5. Tablets & Below (<= 1100px) */
 @media (max-width: 1100px) {
   .grid-5 {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -8,13 +91,14 @@
   }
 }
 
-@media (max-width: 900px) {
+/* 6. Tablets Portrait / Small Tablets (<= 991.98px) */
+@media (max-width: 991.98px) {
   .grid-3 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .section {
-    padding: 2.75rem 0;
+    padding: 2.5rem 0;
   }
 
   .section-header {
@@ -23,7 +107,8 @@
   }
 }
 
-@media (max-width: 640px) {
+/* 7. Large Phones / Phablets (<= 767.98px) */
+@media (max-width: 767.98px) {
   .grid-2,
   .grid-3,
   .grid-4 {
@@ -35,10 +120,9 @@
   }
 
   .section-title {
-    font-size: 1.4rem;
+    font-size: 1.45rem;
   }
 
-  /* Mobile-first touch target comfort */
   .btn,
   .form-control {
     min-height: 44px;
@@ -46,5 +130,39 @@
 
   .btn-sm {
     min-height: 38px;
+  }
+}
+
+/* 8. Medium Mobiles (<= 575.98px) */
+@media (max-width: 575.98px) {
+  .section {
+    padding: 2rem 0;
+  }
+
+  .card-body {
+    padding: 1.1rem;
+  }
+
+  .table-wrap {
+    border-radius: var(--radius-sm);
+  }
+}
+
+/* 9. Extra Small Mobiles (<= 375px — 320px devices) */
+@media (max-width: 375px) {
+  html {
+    font-size: 14.5px;
+  }
+
+  .grid-5 {
+    grid-template-columns: 1fr;
+  }
+
+  .brand-name {
+    font-size: 1rem;
+  }
+
+  .section-title {
+    font-size: 1.32rem;
   }
 }

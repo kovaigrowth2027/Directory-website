@@ -9,6 +9,10 @@ export const mockUsersData = [
     role: USER_ROLES.CUSTOMER,
     city: 'Chennai',
     companyId: null,
+    referralSource: 'Field Staff Visit',
+    profileCompleted: true,
+    onboardingDismissed: true,
+    termsAcceptedAt: '2026-05-10T09:00:00.000Z',
     isActive: true,
     createdAt: '2026-05-10T09:00:00.000Z'
   },
@@ -20,6 +24,10 @@ export const mockUsersData = [
     role: USER_ROLES.OWNER,
     city: 'Coimbatore',
     companyId: '20000000-0000-4000-8000-000000000001',
+    referralSource: 'Company Staff Referral',
+    profileCompleted: true,
+    onboardingDismissed: true,
+    termsAcceptedAt: '2026-01-12T09:30:00.000Z',
     isActive: true,
     createdAt: '2026-01-12T09:30:00.000Z'
   },
@@ -31,6 +39,10 @@ export const mockUsersData = [
     role: USER_ROLES.ADMIN,
     city: 'Chennai',
     companyId: null,
+    referralSource: 'Company Staff Referral',
+    profileCompleted: true,
+    onboardingDismissed: true,
+    termsAcceptedAt: '2026-01-01T08:00:00.000Z',
     isActive: true,
     createdAt: '2026-01-01T08:00:00.000Z'
   },

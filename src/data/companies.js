@@ -183,7 +183,7 @@ export const companiesData = [
     phone: '+91 4294 234 550',
     whatsapp: '+91 94430 34550',
     logoUrl: createLogoSvg('Cauvery Polymers'),
-    coverUrl: createBannerSvg('Cauvery Polymers', 'Injection Moulded Plastics • Erode', 'cauvery-04'),
+    coverUrl: createBannerSvg('Cauvery Polymers', 'Injection Moulded Plastics, Erode', 'cauvery-04'),
     officeImages: [
       createBannerSvg('Injection Moulding Bay', 'SIPCOT Perundurai, Erode', 'cauvery-bay')
     ],
@@ -233,12 +233,12 @@ export const companiesData = [
     phone: '+91 44 4812 9040',
     whatsapp: '+91 98409 81290',
     logoUrl: createLogoSvg('Madras Cloud'),
-    coverUrl: createBannerSvg('Madras Cloud & ERP Systems', 'Enterprise Software • Chennai', 'madras-05'),
+    coverUrl: createBannerSvg('Madras Cloud & ERP Systems', 'Enterprise Software, Chennai', 'madras-05'),
     officeImages: [
       createBannerSvg('Engineering Workspace', 'Taramani IT Corridor, Chennai', 'madras-off')
     ],
     galleryImages: [
-      createBannerSvg('Plant Production Dashboard UI', 'Real-Time Shop Floor Analytics', 'madras-ui')
+      createBannerSvg('Plant Production Dashboard UI', 'Live Shop Floor Analytics', 'madras-ui')
     ],
     categoryIds: [
       '10000000-0000-4000-8000-000000000033',
@@ -285,7 +285,7 @@ export const companiesData = [
     phone: '+91 427 244 7120',
     whatsapp: '+91 94432 47120',
     logoUrl: createLogoSvg('Salem Switchgear'),
-    coverUrl: createBannerSvg('Salem Switchgear Controls', 'CPRI Tested Panels • Salem', 'salem-06'),
+    coverUrl: createBannerSvg('Salem Switchgear Controls', 'CPRI Tested Panels, Salem', 'salem-06'),
     officeImages: [
       createBannerSvg('Panel Assembly & Wiring Bay', 'Five Roads Industrial Area, Salem', 'salem-bay')
     ],
@@ -335,7 +335,7 @@ export const companiesData = [
     phone: '+91 4344 278 900',
     whatsapp: '+91 97890 78900',
     logoUrl: createLogoSvg('Hosur EV'),
-    coverUrl: createBannerSvg('Hosur EV Dynamics', 'Die-Cast EV Enclosures • Hosur', 'hosur-07'),
+    coverUrl: createBannerSvg('Hosur EV Dynamics', 'Die-Cast EV Enclosures, Hosur', 'hosur-07'),
     officeImages: [
       createBannerSvg('HPDC Foundry Line', 'SIPCOT Phase II, Hosur', 'hosur-hpdc')
     ],
@@ -382,7 +382,7 @@ export const companiesData = [
     phone: '+91 452 248 6190',
     whatsapp: '+91 98421 48619',
     logoUrl: createLogoSvg('Vaigai Agro'),
-    coverUrl: createBannerSvg('Vaigai Agro Foods', 'Cryogenic Spice Mills • Madurai', 'vaigai-08'),
+    coverUrl: createBannerSvg('Vaigai Agro Foods', 'Cryogenic Spice Mills, Madurai', 'vaigai-08'),
     officeImages: [
       createBannerSvg('Sortex Cleaning Facility', 'Kappalur SIDCO, Madurai', 'vaigai-fac')
     ],
@@ -432,7 +432,7 @@ export const companiesData = [
     phone: '+91 431 255 3011',
     whatsapp: '+91 94431 55301',
     logoUrl: createLogoSvg('Rockfort Fab'),
-    coverUrl: createBannerSvg('Rockfort Heavy Fabricators', 'IBR Vessels & Boilers • Trichy', 'rockfort-09'),
+    coverUrl: createBannerSvg('Rockfort Heavy Fabricators', 'IBR Vessels & Boilers, Trichy', 'rockfort-09'),
     officeImages: [
       createBannerSvg('Heavy Welding Bay', 'Thuvakudi Industrial Estate, Trichy', 'rockfort-bay')
     ],
@@ -482,7 +482,7 @@ export const companiesData = [
     phone: '+91 462 232 1190',
     whatsapp: '+91 98426 32119',
     logoUrl: createLogoSvg('Pearl Logistics'),
-    coverUrl: createBannerSvg('Pearl City Logistics', 'Cold Chain & Freight • Tirunelveli', 'pearl-10'),
+    coverUrl: createBannerSvg('Pearl City Logistics', 'Cold Chain & Freight, Tirunelveli', 'pearl-10'),
     officeImages: [
       createBannerSvg('Cold Storage Dockyard', 'Gangaikondan SIPCOT, Tirunelveli', 'pearl-dock')
     ],
@@ -529,7 +529,7 @@ export const companiesData = [
     phone: '+91 452 260 9821',
     whatsapp: '+91 94433 60982',
     logoUrl: createLogoSvg('Meridian Print'),
-    coverUrl: createBannerSvg('Meridian Offset Printers', '6-Color UV Packaging • Madurai', 'meridian-11'),
+    coverUrl: createBannerSvg('Meridian Offset Printers', '6-Color UV Packaging, Madurai', 'meridian-11'),
     officeImages: [
       createBannerSvg('Heidelberg Press Room', 'Commercial Print & Packaging', 'meridian-press')
     ],
@@ -579,7 +579,7 @@ export const companiesData = [
     phone: '+91 416 224 5670',
     whatsapp: '+91 98942 24567',
     logoUrl: createLogoSvg('Vellore MedTech'),
-    coverUrl: createBannerSvg('Vellore MedTech Supplies', 'Hospital Equipment • Vellore', 'vellore-12'),
+    coverUrl: createBannerSvg('Vellore MedTech Supplies', 'Hospital Equipment, Vellore', 'vellore-12'),
     officeImages: [
       createBannerSvg('Biomedical Calibration Lab', 'Katpadi Main Road, Vellore', 'vellore-lab')
     ],
@@ -674,7 +674,7 @@ export const companiesData = [
     phone: '+91 451 243 2210',
     whatsapp: '+91 98424 32210',
     logoUrl: createLogoSvg('Dindigul Lock'),
-    coverUrl: createBannerSvg('Dindigul Lock & Steel', 'Security Locks & PEB • Dindigul', 'dgl-14'),
+    coverUrl: createBannerSvg('Dindigul Lock & Steel', 'Security Locks & PEB, Dindigul', 'dgl-14'),
     officeImages: [],
     galleryImages: [],
     categoryIds: [
@@ -720,7 +720,7 @@ export const companiesData = [
     phone: '+91 44 2250 7780',
     whatsapp: '+91 98407 50778',
     logoUrl: createLogoSvg('Guindy PCB'),
-    coverUrl: createBannerSvg('Guindy Embedded & PCB', 'SMT Assembly & IoT • Chennai', 'guindy-15'),
+    coverUrl: createBannerSvg('Guindy Embedded & PCB', 'SMT Assembly & IoT, Chennai', 'guindy-15'),
     officeImages: [],
     galleryImages: [],
     categoryIds: [
@@ -763,7 +763,7 @@ export const companiesData = [
     phone: '+91 422 259 1140',
     whatsapp: '+91 98422 59114',
     logoUrl: createLogoSvg('Kongu SkillTech'),
-    coverUrl: createBannerSvg('Kongu SkillTech Academy', 'CNC & PLC Training • Coimbatore', 'kongu-16'),
+    coverUrl: createBannerSvg('Kongu SkillTech Academy', 'CNC & PLC Training, Coimbatore', 'kongu-16'),
     officeImages: [],
     galleryImages: [],
     categoryIds: [
@@ -805,7 +805,7 @@ export const companiesData = [
     phone: '+91 44 2625 1100',
     whatsapp: '+91 98400 11002',
     logoUrl: createLogoSvg('Sunrise Traders'),
-    coverUrl: createBannerSvg('Sunrise Traders', 'Industrial Hardware • Chennai', 'sunrise-17'),
+    coverUrl: createBannerSvg('Sunrise Traders', 'Industrial Hardware, Chennai', 'sunrise-17'),
     officeImages: [],
     galleryImages: [],
     categoryIds: ['10000000-0000-4000-8000-000000000025'],

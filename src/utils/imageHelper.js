@@ -5,12 +5,12 @@
  */
 
 const PALETTES = [
-  { bg: '#0F4C81', fg: '#FFFFFF', accent: '#22C55E' },
-  { bg: '#0B5394', fg: '#FFFFFF', accent: '#16A34A' },
-  { bg: '#15803D', fg: '#FFFFFF', accent: '#93C5FD' },
-  { bg: '#1E3A5F', fg: '#FFFFFF', accent: '#22C55E' },
-  { bg: '#0D5C63', fg: '#FFFFFF', accent: '#4ADE80' },
-  { bg: '#1D4ED8', fg: '#FFFFFF', accent: '#22C55E' }
+  { bg: '#0F4C81', fg: '#FFFFFF', accent: '#FFC93C' },
+  { bg: '#0B3D68', fg: '#FFFFFF', accent: '#FFC93C' },
+  { bg: '#1D4ED8', fg: '#FFFFFF', accent: '#FDE047' },
+  { bg: '#0A2E4D', fg: '#FFFFFF', accent: '#FFC93C' },
+  { bg: '#1E40AF', fg: '#FFFFFF', accent: '#FACC15' },
+  { bg: '#155E75', fg: '#FFFFFF', accent: '#FFC93C' }
 ];
 
 function encodeSvg(svg) {
@@ -42,28 +42,31 @@ export function createLogoSvg(name = 'TN') {
   `);
 }
 
-export function createBannerSvg(title = 'Tamil Nadu Enterprise', subtitle = 'Industrial Showcase', seed = '') {
-  const pal = getPalette(seed || title);
-  const safeTitle = title.replace(/&/g, '&amp;').replace(/</g, '&lt;').slice(0, 34);
-  const safeSub = subtitle.replace(/&/g, '&amp;').replace(/</g, '&lt;').slice(0, 42);
+export function createBannerSvg(title = 'KovaiGrowth', subtitle = '', seed = '') {
+  const pal = getPalette(seed || title || subtitle);
 
   return encodeSvg(`
     <svg xmlns="http://www.w3.org/2000/svg" width="800" height="450" viewBox="0 0 800 450">
-      <rect width="800" height="450" fill="${pal.bg}"/>
-      <rect x="0" y="340" width="800" height="110" fill="#092A47" fill-opacity="0.45"/>
-      <g opacity="0.16" fill="#FFFFFF">
-        <rect x="520" y="90" width="180" height="220" rx="8"/>
-        <rect x="550" y="130" width="40" height="40" rx="4"/>
-        <rect x="610" y="130" width="40" height="40" rx="4"/>
-        <rect x="550" y="190" width="40" height="40" rx="4"/>
-        <rect x="610" y="190" width="40" height="40" rx="4"/>
-        <rect x="440" y="150" width="70" height="160" rx="6"/>
+      <defs>
+        <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#082947"/>
+          <stop offset="60%" stop-color="${pal.bg}"/>
+          <stop offset="100%" stop-color="#165B99"/>
+        </linearGradient>
+      </defs>
+      <rect width="800" height="450" fill="url(#bgGrad)"/>
+      <g opacity="0.11" fill="#FFFFFF">
+        <rect x="70" y="250" width="90" height="200" rx="8"/>
+        <rect x="176" y="200" width="110" height="250" rx="8"/>
+        <rect x="520" y="185" width="120" height="265" rx="8"/>
+        <rect x="656" y="235" width="85" height="215" rx="8"/>
       </g>
-      <rect x="56" y="110" width="64" height="6" rx="3" fill="${pal.accent}"/>
-      <text x="56" y="168" font-family="Poppins, Inter, Arial, sans-serif" font-size="32" font-weight="700" fill="#FFFFFF">${safeTitle}</text>
-      <text x="56" y="210" font-family="Inter, Arial, sans-serif" font-size="20" fill="#E2E8F0">${safeSub}</text>
-      <rect x="56" y="250" width="170" height="36" rx="6" fill="${pal.accent}"/>
-      <text x="141" y="274" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#FFFFFF">COIMBATORE</text>
+      <g transform="translate(340, 145)" opacity="0.28">
+        <circle cx="60" cy="60" r="56" fill="#FFFFFF" fill-opacity="0.14" stroke="#FFFFFF" stroke-width="4"/>
+        <path d="M60 22C42.3 22 28 36.2 28 53.8C28 77.6 60 100 60 100C60 100 92 77.6 92 53.8C92 36.2 77.7 22 60 22Z" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round"/>
+        <path d="M44 64L55 53L63 60L76 45" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="76" cy="45" r="5" fill="#FFC93C"/>
+      </g>
     </svg>
   `);
 }
@@ -93,7 +96,7 @@ export function createCertificateSvg(certName = 'ISO 9001:2015', issuer = 'Certi
 
   return encodeSvg(`
     <svg xmlns="http://www.w3.org/2000/svg" width="560" height="380" viewBox="0 0 560 380">
-      <rect width="560" height="380" fill="#FFFDF7"/>
+      <rect width="560" height="380" fill="#FFFFFF"/>
       <rect x="16" y="16" width="528" height="348" rx="8" fill="none" stroke="#0F4C81" stroke-width="4"/>
       <rect x="26" y="26" width="508" height="328" rx="4" fill="none" stroke="#FFC93C" stroke-width="2"/>
       <text x="280" y="76" text-anchor="middle" font-family="Poppins, Arial, sans-serif" font-size="14" font-weight="700" fill="#0F4C81" letter-spacing="2">CERTIFICATE OF COMPLIANCE</text>

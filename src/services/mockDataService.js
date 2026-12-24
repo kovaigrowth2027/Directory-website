@@ -24,6 +24,7 @@ import { ProductModel } from '../models/ProductModel';
 import { EnquiryModel } from '../models/EnquiryModel';
 import { UserModel } from '../models/UserModel';
 import { aiEnrichmentService } from './aiEnrichmentService';
+import { assertMockAllowed } from './supabaseClient';
 
 /**
  * In-memory state store simulating a relational database for frontend demo mode.
@@ -42,6 +43,11 @@ const store = {
   users: mockUsersData.map((u) => ({ ...u })),
   enquiries: mockEnquiriesData.map((e) => ({ ...e })),
   keywordPlacements: keywordPlacementsData.map((k) => ({ ...k })),
+  stagingCsv: [],
+  clickEvents: [],
+  claimRequests: [],
+  importBatches: [],
+  adminAuditLogs: [],
   favourites: [...initialFavouritesData],
   recentlyViewedIds: [...initialRecentlyViewedIds],
   currentUserId: null, // Logged out initially; users can demo-login or switch roles
@@ -60,7 +66,8 @@ export function generateUuid(prefix = 'rec') {
 }
 
 export const mockDataService = {
-  getStore() {
+  getStore(context = 'mock directory store') {
+    assertMockAllowed(context);
     return store;
   },
 
@@ -75,21 +82,33 @@ export const mockDataService = {
 
   hydrateCompany(rawCompany) {
     if (!rawCompany) return null;
-    const branches = store.branches
-      .filter((b) => b.companyId === rawCompany.id)
-      .map((b) => new AddressModel(b));
-    const contacts = store.contacts
-      .filter((c) => c.companyId === rawCompany.id)
-      .map((c) => new ContactPersonModel(c));
-    const certifications = store.certifications
-      .filter((cert) => cert.companyId === rawCompany.id)
-      .map((cert) => new CertificationModel(cert));
-    const products = store.products
-      .filter((p) => p.companyId === rawCompany.id)
-      .map((p) => new ProductModel(p));
-    const categories = store.categories
-      .filter((cat) => rawCompany.categoryIds?.includes(cat.id))
-      .map((cat) => new CategoryModel(cat));
+    const branches = Array.isArray(rawCompany.branches)
+      ? rawCompany.branches.map((b) => (b instanceof AddressModel ? b : new AddressModel(b)))
+      : store.branches
+          .filter((b) => b.companyId === rawCompany.id)
+          .map((b) => new AddressModel(b));
+    const contacts = Array.isArray(rawCompany.contacts)
+      ? rawCompany.contacts.map((c) => (c instanceof ContactPersonModel ? c : new ContactPersonModel(c)))
+      : store.contacts
+          .filter((c) => c.companyId === rawCompany.id)
+          .map((c) => new ContactPersonModel(c));
+    const certifications = Array.isArray(rawCompany.certifications)
+      ? rawCompany.certifications.map((cert) =>
+          cert instanceof CertificationModel ? cert : new CertificationModel(cert)
+        )
+      : store.certifications
+          .filter((cert) => cert.companyId === rawCompany.id)
+          .map((cert) => new CertificationModel(cert));
+    const products = Array.isArray(rawCompany.products)
+      ? rawCompany.products.map((p) => (p instanceof ProductModel ? p : new ProductModel(p)))
+      : store.products
+          .filter((p) => p.companyId === rawCompany.id)
+          .map((p) => new ProductModel(p));
+    const categories = Array.isArray(rawCompany.categories)
+      ? rawCompany.categories.map((cat) => (cat instanceof CategoryModel ? cat : new CategoryModel(cat)))
+      : store.categories
+          .filter((cat) => rawCompany.categoryIds?.includes(cat.id))
+          .map((cat) => new CategoryModel(cat));
 
     return new CompanyModel({
       ...rawCompany,

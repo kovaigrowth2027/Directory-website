@@ -87,6 +87,11 @@ export class CompanyModel {
       third: Array.isArray(data.keywords?.third) ? data.keywords.third : []
     };
     this.aiTrustScore = typeof data.aiTrustScore === 'number' ? data.aiTrustScore : null;
+    this.isClaimed = Boolean(data.isClaimed ?? Boolean(data.ownerId));
+    this.claimedAt = data.claimedAt || null;
+    this.importBatchId = data.importBatchId || null;
+    this.correctionsRequested = Boolean(data.correctionsRequested);
+    this.correctionNotes = data.correctionNotes || '';
     this.status = data.status || LISTING_STATUSES.PENDING;
     this.rejectionReason = data.rejectionReason || '';
     this.rating = typeof data.rating === 'number' ? data.rating : null;

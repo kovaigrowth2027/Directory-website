@@ -5,8 +5,8 @@ export const SearchController = {
     return searchService.searchBusinesses(filters);
   },
 
-  async fetchSuggestions(keyword) {
-    return searchService.getSuggestions(keyword);
+  async fetchSuggestions(term, mode = 'firm') {
+    return searchService.getSuggestions(term, mode);
   },
 
   async fetchFacets() {

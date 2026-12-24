@@ -1,8 +1,6 @@
-import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import {
-  ArrowLeft,
-  ArrowRight,
   Award,
   CheckCircle2,
   Clock,
@@ -11,22 +9,24 @@ import {
   MapPin,
   Plus,
   Search,
-  Sparkles,
+  Tag,
   Trash2,
   Upload
 } from 'lucide-react';
 import { AIController } from '../../../controllers/AIController';
 import { CategoryController } from '../../../controllers/CategoryController';
 import { CompanyController } from '../../../controllers/CompanyController';
+import { useAuth } from '../../../hooks/useAuth';
 import { useSEO } from '../../../hooks/useSEO';
 import { useToast } from '../../../hooks/useToast';
 import {
   BUSINESS_TYPES,
   DEFAULT_TIMINGS,
-  PAYMENT_PLANS,
   TN_CITIES
 } from '../../../utils/constants';
 import { formatTime12h } from '../../../utils/timeHelper';
+import { validateImageUpload } from '../../../utils/validationHelper';
+import { StatusBadge } from '../../components/common/Badge';
 import { KeywordTierEditor } from '../../components/forms/KeywordTierEditor';
 import './RegisterBusinessPage.css';
 
@@ -34,7 +34,7 @@ const STEPS = [
   { num: 1, label: 'Business Info' },
   { num: 2, label: 'Address, Map & Contact' },
   { num: 3, label: 'Products, Certs & Timings' },
-  { num: 4, label: 'Review & Publish' }
+  { num: 4, label: 'Review & Submit' }
 ];
 
 const INITIAL_STATE = {
@@ -102,7 +102,6 @@ const INITIAL_STATE = {
     secondary: [],
     third: []
   },
-  paymentPlan: 'free',
   timings: DEFAULT_TIMINGS.map((t) => ({ ...t }))
 };
 
@@ -112,16 +111,61 @@ export function RegisterBusinessPage() {
     'Enter company details, address, contact person, products, certifications, location map, and office timings.'
   );
 
+  const { user, authLoading, isLiveBackend } = useAuth();
+  const location = useLocation();
+  const prefill = location.state?.prefill || null;
+  const isStaffOrAdmin = ['admin', 'staff'].includes(user?.role);
   const { showToast } = useToast();
   const [step, setStep] = useState(1);
-  const [formData, setFormData] = useState(INITIAL_STATE);
+  const [formData, setFormData] = useState(() => {
+    if (!prefill) return INITIAL_STATE;
+    return {
+      ...INITIAL_STATE,
+      company: {
+        ...INITIAL_STATE.company,
+        name: prefill.companyName || '',
+        businessType: prefill.businessType || 'Manufacturer',
+        phone: prefill.mobile || ''
+      },
+      address: {
+        ...INITIAL_STATE.address,
+        city: prefill.city || 'Peelamedu'
+      },
+      contactPerson: {
+        ...INITIAL_STATE.contactPerson,
+        name: prefill.contactName || '',
+        phone: prefill.mobile || ''
+      }
+    };
+  });
   const [allCategories, setAllCategories] = useState([]);
   const [catFilter, setCatFilter] = useState('');
+  const [customCatName, setCustomCatName] = useState('');
+  const [customSubcatName, setCustomSubcatName] = useState('');
+  const [addingCat, setAddingCat] = useState(false);
+  const [publishImmediately, setPublishImmediately] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [createdCompany, setCreatedCompany] = useState(null);
+  const [catError, setCatError] = useState('');
+  const submitLockRef = useRef(false);
 
   useEffect(() => {
-    CategoryController.loadCategories().then(setAllCategories);
+    CategoryController.loadCategories()
+      .then((cats) => {
+        const list = cats || [];
+        setAllCategories(list);
+        if (prefill?.category && list.length > 0) {
+          const match = list.find(
+            (c) => String(c.name || '').toLowerCase() === String(prefill.category).toLowerCase()
+          );
+          if (match) {
+            setFormData((prev) =>
+              prev.categories.length > 0 ? prev : { ...prev, categories: [match.id] }
+            );
+          }
+        }
+      })
+      .catch((err) => setCatError(err?.message || 'Unable to load directory categories from Supabase.'));
   }, []);
 
   const updateNested = (section, field, value) => {
@@ -136,6 +180,11 @@ export function RegisterBusinessPage() {
 
   const handleFilePreview = (file, callback) => {
     if (!file) return;
+    const validation = validateImageUpload(file);
+    if (!validation.valid) {
+      showToast({ type: 'error', title: 'Invalid Image File', message: validation.error });
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => callback(reader.result);
     reader.readAsDataURL(file);
@@ -182,19 +231,123 @@ export function RegisterBusinessPage() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleAddCustomCategory = async () => {
+    if (!customCatName.trim()) {
+      showToast({
+        type: 'error',
+        title: 'Category Name Required',
+        message: 'Enter a Category name (and optional Subcategory) before adding.'
+      });
+      return;
+    }
+    if (isLiveBackend && !user) {
+      showToast({
+        type: 'error',
+        title: 'Sign In Required',
+        message: 'Please sign in first to add new categories to the directory.'
+      });
+      return;
+    }
+    setAddingCat(true);
+    try {
+      const res = await CategoryController.ensureCategoryHierarchy(customCatName, customSubcatName);
+      if (res.categories) {
+        setAllCategories(res.categories);
+      }
+      setFormData((prev) => ({
+        ...prev,
+        categories:
+          res.categoryId && !prev.categories.includes(res.categoryId)
+            ? [...prev.categories, res.categoryId]
+            : prev.categories,
+        subcategories:
+          res.subcategoryId && !prev.subcategories.includes(res.subcategoryId)
+            ? [...prev.subcategories, res.subcategoryId]
+            : prev.subcategories
+      }));
+      setCustomCatName('');
+      setCustomSubcatName('');
+      showToast({
+        type: 'success',
+        title: 'Category Ready',
+        message: 'Category added and selected for this business listing.'
+      });
+    } catch (err) {
+      showToast({
+        type: 'error',
+        title: 'Could Not Add Category',
+        message: err?.message || 'Unable to save category.'
+      });
+    } finally {
+      setAddingCat(false);
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitLockRef.current || submitting) return;
+    if (!formData.company.name?.trim()) {
+      setStep(1);
+      showToast({
+        type: 'error',
+        title: 'Company Name Required',
+        message: 'Please enter a valid Company Name before submitting.'
+      });
+      return;
+    }
+    if (isLiveBackend && !user) {
+      showToast({
+        type: 'error',
+        title: 'Sign In Required',
+        message: 'Please sign in first so your business listing is linked to your owner account.'
+      });
+      return;
+    }
+    submitLockRef.current = true;
     setSubmitting(true);
     try {
-      const created = await CompanyController.submitBusinessRegistration(formData);
+      let payloadToSave = formData;
+      if (customCatName.trim()) {
+        const res = await CategoryController.ensureCategoryHierarchy(customCatName, customSubcatName);
+        if (res.categories) setAllCategories(res.categories);
+        payloadToSave = {
+          ...formData,
+          categories:
+            res.categoryId && !formData.categories.includes(res.categoryId)
+              ? [...formData.categories, res.categoryId]
+              : formData.categories,
+          subcategories:
+            res.subcategoryId && !formData.subcategories.includes(res.subcategoryId)
+              ? [...formData.subcategories, res.subcategoryId]
+              : formData.subcategories
+        };
+        setFormData(payloadToSave);
+        setCustomCatName('');
+        setCustomSubcatName('');
+      }
+      const shouldAutoPublish = isStaffOrAdmin && publishImmediately;
+      const created = await CompanyController.submitBusinessRegistration({
+        ...payloadToSave,
+        publishImmediately: shouldAutoPublish
+      });
       setCreatedCompany(created);
       showToast({
         type: 'success',
-        title: 'Listing Added to Directory',
-        message: `${created.name} is now visible in Browse Listings.`
+        title: created.status === 'approved' ? 'Business Published Live' : 'Listing Submitted for Approval',
+        message:
+          created.status === 'approved'
+            ? `${created.name} is approved and live in Explore Businesses.`
+            : `${created.name} was saved with Pending status and awaits admin approval.`
       });
       window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (err) {
+      showToast({
+        type: 'error',
+        title: 'Could Not Submit Listing',
+        message: err?.message || 'Failed to save listing.'
+      });
     } finally {
+      submitLockRef.current = false;
       setSubmitting(false);
     }
   };
@@ -221,19 +374,39 @@ export function RegisterBusinessPage() {
         <div className="container wizard-shell">
           <div className="wizard-card" style={{ textAlign: 'center', padding: '3.25rem 2rem' }}>
             <CheckCircle2 size={54} color="var(--color-success)" style={{ margin: '0 auto 1rem' }} />
+            <div style={{ marginBottom: '0.65rem' }}>
+              <StatusBadge status={createdCompany.status || 'pending'} />
+            </div>
             <h1 style={{ fontSize: '1.75rem', marginBottom: '0.6rem' }}>
-              Business Listing Published
+              {createdCompany.status === 'approved'
+                ? 'Business Published Live in Explore Businesses'
+                : 'Business Listing Submitted for Approval'}
             </h1>
-            <p style={{ maxWidth: 540, margin: '0 auto 2rem' }}>
-              <strong>{createdCompany.name}</strong> has been added to the directory listing. You can view the full profile or browse all listings now.
+            <p style={{ maxWidth: 560, margin: '0 auto 2rem' }}>
+              {createdCompany.status === 'approved' ? (
+                <>
+                  <strong>{createdCompany.name}</strong> is saved in <code>companies</code> as{' '}
+                  <strong>Approved</strong> and is visible in Explore Businesses right now.
+                </>
+              ) : (
+                <>
+                  <strong>{createdCompany.name}</strong> has been saved with <strong>Pending Review</strong>{' '}
+                  status. Public listings become visible in Search after admin verification and approval.
+                </>
+              )}
             </p>
 
             <div style={{ display: 'flex', justifyContent: 'center', gap: '0.85rem', flexWrap: 'wrap' }}>
-              <Link to={`/company/${createdCompany.slug}`} className="btn btn-primary">
-                View Business Profile
+              {createdCompany.status === 'approved' && (
+                <Link to="/search" className="btn btn-green">
+                  View in Explore Businesses
+                </Link>
+              )}
+              <Link to="/business-dashboard" className="btn btn-primary">
+                Track in Owner Dashboard
               </Link>
-              <Link to="/search" className="btn btn-accent">
-                Browse Listings
+              <Link to="/search" className="btn btn-outline">
+                Browse Approved Listings
               </Link>
               <button
                 type="button"
@@ -244,7 +417,7 @@ export function RegisterBusinessPage() {
                   setStep(1);
                 }}
               >
-                Add Another Business
+                Submit Another Business
               </button>
             </div>
           </div>
@@ -258,11 +431,38 @@ export function RegisterBusinessPage() {
       <div className="container wizard-shell">
         <div className="wizard-header">
           <h1 style={{ fontSize: '1.85rem', marginBottom: '0.35rem' }}>
-            Business Data Entry
+            Business Registration &amp; Data Entry
           </h1>
           <p className="mb-0">
-            All fields are optional — enter the details you have and switch freely between steps to publish your listing.
+            Enter your company profile, branches, products, and certifications. New listings are submitted for admin review before appearing publicly.
           </p>
+        </div>
+
+        {catError && (
+          <div className="alert alert-danger py-2 px-3 small mb-3" role="alert">
+            <strong>Category Load Error:</strong> {catError}
+          </div>
+        )}
+
+        {isLiveBackend && !authLoading && !user && (
+          <div className="alert alert-warning d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <span className="small mb-0">
+              Sign in with Google before submitting so this listing is linked to your account.
+            </span>
+            <div className="d-flex gap-2">
+              <Link to="/login" className="btn btn-primary btn-sm">Sign In with Google</Link>
+              <Link to="/register" className="btn btn-outline btn-sm">Create Account</Link>
+            </div>
+          </div>
+        )}
+
+        <div className="alert alert-info d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+          <span className="small mb-0">
+            New submissions start in <strong>Pending Approval</strong> status. If your business is already imported in the directory, do not create duplicates—business ownership verification will be available later.
+          </span>
+          <Link to="/search" className="btn btn-outline-primary btn-sm">
+            Check Directory First
+          </Link>
         </div>
 
         <div className="wizard-stepper" role="tablist" aria-label="Business data entry steps">
@@ -279,18 +479,18 @@ export function RegisterBusinessPage() {
           ))}
         </div>
 
-        <form key={step} className="wizard-card animate-enter" onSubmit={handleSubmit} noValidate>
+        <form key={step} className="wizard-card" onSubmit={handleSubmit} noValidate>
           {/* STEP 1: Business Info */}
           {step === 1 && (
             <div>
               <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-                <h2 style={{ fontSize: '1.25rem', margin: 0 }}>1. Company Details &amp; Categories</h2>
+                <h2 style={{ fontSize: '1.25rem', margin: 0 }}>Company Details &amp; Categories</h2>
                 <button
                   type="button"
                   className="btn btn-green btn-sm"
                   onClick={handleAIAutoFill}
                 >
-                  <Sparkles size={14} /> AI Auto-Fill Profile &amp; Keywords
+                  <Tag size={14} /> Suggest Profile &amp; Keywords
                 </button>
               </div>
 
@@ -341,36 +541,114 @@ export function RegisterBusinessPage() {
                 </div>
 
                 <div className="category-pick-grid">
-                  {filteredCategories.map((cat) => {
-                    const selected = formData.categories.includes(cat.id);
-                    return (
-                      <label
-                        key={cat.id}
-                        className="filter-checkbox"
-                        style={{
-                          padding: '0.45rem 0.65rem',
-                          borderRadius: 6,
-                          border: `1px solid ${selected ? 'var(--color-primary)' : 'var(--color-border)'}`,
-                          backgroundColor: selected ? 'var(--color-primary-tint)' : '#FFFFFF'
-                        }}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={selected}
-                          onChange={(e) => {
-                            const checked = e.target.checked;
-                            setFormData((prev) => ({
-                              ...prev,
-                              categories: checked
-                                ? [...prev.categories, cat.id]
-                                : prev.categories.filter((id) => id !== cat.id)
-                            }));
+                  {filteredCategories.length === 0 ? (
+                    <div className="text-xs text-muted" style={{ gridColumn: '1 / -1', padding: '0.5rem 0.25rem' }}>
+                      {allCategories.length === 0
+                        ? 'No categories exist in the database yet. Enter a new Category and optional Subcategory below.'
+                        : 'No existing category matches your filter. Add it as a new category below.'}
+                    </div>
+                  ) : (
+                    filteredCategories.map((cat) => {
+                      const selected = formData.categories.includes(cat.id);
+                      return (
+                        <label
+                          key={cat.id}
+                          className="filter-checkbox"
+                          style={{
+                            padding: '0.45rem 0.65rem',
+                            borderRadius: 6,
+                            border: `1px solid ${selected ? 'var(--color-primary)' : 'var(--color-border)'}`,
+                            backgroundColor: selected ? 'var(--color-primary-tint)' : '#FFFFFF'
                           }}
-                        />
-                        <span className="text-xs fw-600">{cat.name}</span>
-                      </label>
-                    );
-                  })}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={selected}
+                            onChange={(e) => {
+                              const checked = e.target.checked;
+                              setFormData((prev) => ({
+                                ...prev,
+                                categories: checked
+                                  ? [...prev.categories, cat.id]
+                                  : prev.categories.filter((id) => id !== cat.id)
+                              }));
+                            }}
+                          />
+                          <span className="text-xs fw-600">{cat.name}</span>
+                        </label>
+                      );
+                    })
+                  )}
+                </div>
+
+                {allCategories
+                  .filter((c) => formData.categories.includes(c.id) && (c.subcategories || []).length > 0)
+                  .map((parentCat) => (
+                    <div key={`subs-${parentCat.id}`} className="mt-2 p-2 rounded border bg-light">
+                      <div className="text-xs fw-600 mb-1">Subcategories for {parentCat.name}</div>
+                      <div className="d-flex flex-wrap gap-2">
+                        {parentCat.subcategories.map((sub) => {
+                          const subChecked = formData.subcategories.includes(sub.id);
+                          return (
+                            <label
+                              key={sub.id}
+                              className="filter-checkbox text-xs"
+                              style={{
+                                padding: '0.25rem 0.55rem',
+                                borderRadius: 6,
+                                border: `1px solid ${subChecked ? 'var(--color-primary)' : 'var(--color-border)'}`,
+                                backgroundColor: subChecked ? 'var(--color-primary-tint)' : '#FFFFFF'
+                              }}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={subChecked}
+                                onChange={(e) => {
+                                  const checked = e.target.checked;
+                                  setFormData((prev) => ({
+                                    ...prev,
+                                    subcategories: checked
+                                      ? [...prev.subcategories, sub.id]
+                                      : prev.subcategories.filter((id) => id !== sub.id)
+                                  }));
+                                }}
+                              />
+                              <span>{sub.name}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+
+                <div className="mt-2 p-3 rounded border" style={{ backgroundColor: 'var(--color-bg-light)' }}>
+                  <div className="text-xs fw-600 mb-2">Add New Category / Subcategory (Optional)</div>
+                  <div className="d-flex gap-2 flex-wrap align-items-center">
+                    <input
+                      type="text"
+                      className="form-control"
+                      style={{ flex: '1 1 180px', fontSize: '0.85rem' }}
+                      placeholder="New Category (e.g. Precision Tools)"
+                      value={customCatName}
+                      onChange={(e) => setCustomCatName(e.target.value)}
+                    />
+                    <input
+                      type="text"
+                      className="form-control"
+                      style={{ flex: '1 1 180px', fontSize: '0.85rem' }}
+                      placeholder="Subcategory (optional, e.g. CNC Fixtures)"
+                      value={customSubcatName}
+                      onChange={(e) => setCustomSubcatName(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-outline-primary btn-sm"
+                      disabled={addingCat}
+                      onClick={handleAddCustomCategory}
+                    >
+                      <Plus size={14} /> {addingCat ? 'Adding...' : 'Add Category'}
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -428,7 +706,7 @@ export function RegisterBusinessPage() {
                       <Upload size={14} /> Upload Logo
                       <input
                         type="file"
-                        accept="image/*"
+                        accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
                         hidden
                         onChange={(e) =>
                           handleFilePreview(e.target.files?.[0], (url) => updateNested('images', 'logoUrl', url))
@@ -453,7 +731,7 @@ export function RegisterBusinessPage() {
           {/* STEP 2: Address, Location Map & Contact */}
           {step === 2 && (
             <div>
-              <h2 style={{ fontSize: '1.25rem', marginBottom: '1.25rem' }}>2. Company Address, Location Map &amp; Contact</h2>
+              <h2 style={{ fontSize: '1.25rem', marginBottom: '1.25rem' }}>Company Address, Location Map &amp; Contact</h2>
 
               <div className="form-group">
                 <label className="form-label" htmlFor="wiz-addr">Company Address</label>
@@ -701,7 +979,7 @@ export function RegisterBusinessPage() {
               <div>
                 <div className="flex-between" style={{ marginBottom: '1rem', flexWrap: 'wrap', gap: '0.75rem' }}>
                   <div>
-                    <h2 style={{ fontSize: '1.25rem', margin: 0 }}>3. Products / Services &amp; Images</h2>
+                    <h2 style={{ fontSize: '1.25rem', margin: 0 }}>Products / Services &amp; Images</h2>
                     <p className="text-sm mb-0">Add product or service descriptions and upload images.</p>
                   </div>
                   <button
@@ -816,7 +1094,7 @@ export function RegisterBusinessPage() {
                         <Upload size={14} /> Upload Product / Service Image
                         <input
                           type="file"
-                          accept="image/*"
+                          accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
                           hidden
                           onChange={(e) =>
                             handleFilePreview(e.target.files?.[0], (url) =>
@@ -967,7 +1245,7 @@ export function RegisterBusinessPage() {
                           <Upload size={14} /> Upload Image
                           <input
                             type="file"
-                            accept="image/*"
+                            accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
                             hidden
                             onChange={(e) =>
                               handleFilePreview(e.target.files?.[0], (url) =>
@@ -1058,7 +1336,7 @@ export function RegisterBusinessPage() {
           {/* STEP 4: Review & Publish */}
           {step === 4 && (
             <div>
-              <h2 style={{ fontSize: '1.25rem', marginBottom: '1rem' }}>4. Review &amp; Publish Listing</h2>
+              <h2 style={{ fontSize: '1.25rem', marginBottom: '1rem' }}>Review &amp; Publish Listing</h2>
 
               <div className="review-block">
                 <div className="flex-between" style={{ marginBottom: '0.45rem' }}>
@@ -1069,7 +1347,7 @@ export function RegisterBusinessPage() {
                 </div>
                 <div className="fw-600">{formData.company.name || 'New Tamil Nadu Business'}</div>
                 <div className="text-xs text-muted" style={{ marginBottom: '0.35rem' }}>
-                  {formData.company.businessType} • Categories: {formData.categories.length}
+                  {formData.company.businessType} | Categories: {formData.categories.length}
                 </div>
                 {formData.company.shortProfile && <div className="text-sm">{formData.company.shortProfile}</div>}
                 {formData.company.description && <div className="text-xs text-muted" style={{ marginTop: 4 }}>{formData.company.description}</div>}
@@ -1088,7 +1366,7 @@ export function RegisterBusinessPage() {
                     .join(', ') || 'No address entered'}
                 </div>
                 <div className="text-xs text-muted" style={{ marginTop: 4 }}>
-                  Email: {formData.company.email || '—'} • Website: {formData.company.website || '—'} • Phone: {formData.company.phone || '—'}
+                  Email: {formData.company.email || '—'} | Website: {formData.company.website || '—'} | Phone: {formData.company.phone || '—'}
                 </div>
                 <div className="text-xs text-muted" style={{ marginTop: 2 }}>
                   Contact Person: {formData.contactPerson.name || '—'} {formData.contactPerson.designation ? `(${formData.contactPerson.designation})` : ''}
@@ -1122,38 +1400,41 @@ export function RegisterBusinessPage() {
                 </div>
                 <div className="text-xs text-muted mb-2">
                   Primary ({formData.keywords.primary.length}/3):{' '}
-                  {formData.keywords.primary.join(', ') || 'None'} •{' '}
+                  {formData.keywords.primary.join(', ') || 'None'} |{' '}
                   Secondary ({formData.keywords.secondary.length}/5):{' '}
-                  {formData.keywords.secondary.join(', ') || 'None'} •{' '}
+                  {formData.keywords.secondary.join(', ') || 'None'} |{' '}
                   Third ({formData.keywords.third.length}/10):{' '}
                   {formData.keywords.third.length} term(s)
                 </div>
-                <div className="form-group mb-0" style={{ maxWidth: 320 }}>
-                  <label className="form-label text-xs" htmlFor="wiz-plan-preview">
-                    Business Listing Plan
-                  </label>
-                  <select
-                    id="wiz-plan-preview"
-                    className="form-control"
-                    style={{ fontSize: '0.86rem' }}
-                    value={formData.paymentPlan}
-                    onChange={(e) => setFormData((prev) => ({ ...prev, paymentPlan: e.target.value }))}
-                  >
-                    {Object.entries(PAYMENT_PLANS).map(([key, cfg]) => (
-                      <option key={key} value={key}>
-                        {cfg.label}
-                      </option>
-                    ))}
-                  </select>
+                <div className="text-xs text-muted">
+                  Plan &amp; Verification: Listings start on the <strong>Free Standard</strong> tier.
+                  {isStaffOrAdmin
+                    ? ' Because you are signed in as Staff / Admin, you can publish this listing straight to Explore Businesses or leave it in Pending Approval.'
+                    : ' Public owner submissions start in Pending Approval until reviewed by KovaiGrowth administrators.'}
                 </div>
               </div>
+            </div>
+          )}
+
+          {isStaffOrAdmin && (
+            <div className="alert alert-light border mt-3 mb-2 py-2 px-3">
+              <label className="filter-checkbox mb-0 small fw-600" style={{ cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={publishImmediately}
+                  onChange={(e) => setPublishImmediately(e.target.checked)}
+                />
+                <span>
+                  Approve and publish immediately to Explore Businesses (Staff / Admin Data Entry)
+                </span>
+              </label>
             </div>
           )}
 
           <div className="wizard-footer flex-wrap">
             {step > 1 ? (
               <button type="button" className="btn btn-outline" onClick={() => goStep(step - 1)}>
-                <ArrowLeft size={16} /> Back
+                Back
               </button>
             ) : (
               <div />
@@ -1162,17 +1443,25 @@ export function RegisterBusinessPage() {
             <div className="d-flex align-items-center gap-2 flex-wrap">
               {step < 4 && (
                 <button type="submit" className="btn btn-outline-primary" disabled={submitting}>
-                  {submitting ? 'Publishing...' : 'Publish Now'}
+                  {submitting
+                    ? 'Submitting...'
+                    : isStaffOrAdmin && publishImmediately
+                    ? 'Save & Publish Live'
+                    : 'Submit for Approval'}
                 </button>
               )}
 
               {step < 4 ? (
                 <button type="button" className="btn btn-primary" onClick={() => goStep(step + 1)}>
-                  Next <ArrowRight size={16} />
+                  Next
                 </button>
               ) : (
                 <button type="submit" className="btn btn-accent" disabled={submitting}>
-                  {submitting ? 'Publishing...' : 'Publish Business Listing'}
+                  {submitting
+                    ? 'Submitting...'
+                    : isStaffOrAdmin && publishImmediately
+                    ? 'Save & Publish to Explore Businesses'
+                    : 'Submit Listing for Approval'}
                 </button>
               )}
             </div>
@@ -1180,7 +1469,9 @@ export function RegisterBusinessPage() {
         </form>
 
         <p className="text-xs text-muted" style={{ textAlign: 'center', marginTop: '1rem' }}>
-          Frontend session mode: newly published businesses appear immediately in Browse Listings during this session.
+          {isLiveBackend
+            ? 'New submissions enter Pending Approval until reviewed by an administrator.'
+            : 'Frontend demo mode: new submissions start with Pending status and can be approved from the Admin Dashboard.'}
         </p>
       </div>
     </div>

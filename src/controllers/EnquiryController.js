@@ -28,6 +28,10 @@ export const EnquiryController = {
     return enquiryService.getAllEnquiries();
   },
 
+  async loadEnquiriesPage(filters) {
+    return enquiryService.getEnquiriesPage(filters);
+  },
+
   async changeStatus(enquiryId, status) {
     return enquiryService.updateEnquiryStatus(enquiryId, status);
   }

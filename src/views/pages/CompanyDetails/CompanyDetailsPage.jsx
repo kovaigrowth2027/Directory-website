@@ -27,6 +27,7 @@ import { useSEO } from '../../../hooks/useSEO';
 import { useToast } from '../../../hooks/useToast';
 import { formatDate } from '../../../utils/formatHelper';
 import { formatTime12h, getBusinessOpenStatus } from '../../../utils/timeHelper';
+import { formatWhatsAppDigits } from '../../../utils/validationHelper';
 import { FeaturedBadge, StatusBadge, VerifiedBadge } from '../../components/common/Badge';
 import { EmptyState } from '../../components/common/EmptyState';
 import { ListSkeleton } from '../../components/common/LoadingSkeleton';
@@ -34,6 +35,7 @@ import { RatingStars } from '../../components/common/RatingStars';
 import { CompanyCard } from '../../components/company/CompanyCard';
 import { ProductCard } from '../../components/company/ProductCard';
 import { EnquiryForm } from '../../components/forms/EnquiryForm';
+import { CallModal } from '../../components/modals/CallModal';
 import { EnquiryModal } from '../../components/modals/EnquiryModal';
 import { ImageLightboxModal } from '../../components/modals/ImageLightboxModal';
 import './CompanyDetailsPage.css';
@@ -41,7 +43,7 @@ import './CompanyDetailsPage.css';
 export function CompanyDetailsPage() {
   const { slug } = useParams();
   const navigate = useNavigate();
-  const { isFavourite, toggleFavourite } = useAuth();
+  const { user, isLiveBackend, isFavourite, toggleFavourite } = useAuth();
   const { showToast } = useToast();
 
   const [company, setCompany] = useState(null);
@@ -49,6 +51,7 @@ export function CompanyDetailsPage() {
   const [loading, setLoading] = useState(true);
   const [lightbox, setLightbox] = useState(null);
   const [enquiryModalData, setEnquiryModalData] = useState(null);
+  const [callModalState, setCallModalState] = useState({ company: null, channel: 'call' });
 
   useSEO(
     company ? `${company.name} — ${company.primaryBranch.city || 'Tamil Nadu'}` : 'Company Profile',
@@ -68,6 +71,11 @@ export function CompanyDetailsPage() {
         } else {
           setCompany(null);
         }
+      } catch (err) {
+        if (active) {
+          setCompany(null);
+          showToast({ type: 'error', message: err?.message || 'Unable to load company profile.' });
+        }
       } finally {
         if (active) setLoading(false);
       }
@@ -77,7 +85,7 @@ export function CompanyDetailsPage() {
     return () => {
       active = false;
     };
-  }, [slug]);
+  }, [slug, showToast]);
 
   if (loading) {
     return (
@@ -107,6 +115,10 @@ export function CompanyDetailsPage() {
   const branch = company.primaryBranch;
   const openStatus = getBusinessOpenStatus(company.timings);
   const fav = isFavourite(company.id);
+  const todayDayName = new Date().toLocaleDateString('en-US', {
+    weekday: 'long',
+    timeZone: 'Asia/Kolkata'
+  });
 
   const allGallery = [
     ...(company.coverUrl ? [{ url: company.coverUrl, caption: `${company.name} — Overview` }] : []),
@@ -125,6 +137,13 @@ export function CompanyDetailsPage() {
   ];
 
   const handleToggleFav = () => {
+    if (isLiveBackend && !user) {
+      showToast({
+        type: 'info',
+        message: 'Sign in to save businesses to your favourites.'
+      });
+      return;
+    }
     const added = toggleFavourite(company.id);
     showToast({
       type: 'info',
@@ -141,7 +160,7 @@ export function CompanyDetailsPage() {
   };
 
   return (
-    <div className="animate-enter" style={{ backgroundColor: 'var(--color-bg-light)', paddingBottom: '4.5rem' }}>
+    <div style={{ backgroundColor: 'var(--color-bg-light)', paddingBottom: '4.5rem' }}>
       {/* A. Company Header */}
       <section className="company-hero-banner">
         <div className="container">
@@ -237,23 +256,54 @@ export function CompanyDetailsPage() {
             </div>
 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem' }}>
-              {company.phone && (
-                <a href={`tel:${company.phone}`} className="btn btn-outline">
+              {(company.phone || company.contactRestricted) && (
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  onClick={() => {
+                    CompanyController.recordClick(company.id, 'call');
+                    setCallModalState({ company, channel: 'call' });
+                  }}
+                >
                   <Phone size={16} />
                   Call Now
-                </a>
+                </button>
               )}
-              {company.whatsapp && (
-                <a
-                  href={`https://wa.me/${company.whatsapp.replace(/\D/g, '')}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="btn btn-outline"
-                >
-                  <MessageSquare size={16} />
-                  WhatsApp
-                </a>
-              )}
+              {(() => {
+                const directWaDigits = !company.contactRestricted
+                  ? formatWhatsAppDigits(company.whatsapp || company.phone)
+                  : '';
+                if (directWaDigits) {
+                  return (
+                    <a
+                      href={`https://wa.me/${directWaDigits}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="btn btn-whatsapp"
+                      onClick={() => CompanyController.recordClick(company.id, 'whatsapp')}
+                    >
+                      <MessageSquare size={16} />
+                      WhatsApp
+                    </a>
+                  );
+                }
+                if (company.contactRestricted) {
+                  return (
+                    <button
+                      type="button"
+                      className="btn btn-whatsapp"
+                      onClick={() => {
+                        CompanyController.recordClick(company.id, 'whatsapp');
+                        setCallModalState({ company, channel: 'whatsapp' });
+                      }}
+                    >
+                      <MessageSquare size={16} />
+                      WhatsApp
+                    </button>
+                  );
+                }
+                return null;
+              })()}
               <button
                 type="button"
                 className="btn btn-outline"
@@ -271,6 +321,49 @@ export function CompanyDetailsPage() {
       </section>
 
       <div className="container" style={{ marginTop: '1.75rem' }}>
+        {company.status === 'approved' && (
+          <div
+            className="card card-body mb-4"
+            style={{
+              backgroundColor: company.isClaimed ? 'var(--color-bg-light)' : 'var(--color-primary-tint)',
+              borderColor: company.isClaimed ? 'var(--color-border)' : 'rgba(22, 132, 93, 0.25)',
+              padding: '0.95rem 1.2rem'
+            }}
+          >
+            <div className="d-flex justify-content-between align-items-center flex-wrap gap-2">
+              {user && company.ownerId === user.id ? (
+                <>
+                  <div className="text-sm fw-600 text-success">
+                    You are the verified owner of this business listing.
+                  </div>
+                  <Link to="/business-dashboard" className="btn btn-outline-primary btn-sm">
+                    Manage in Owner Dashboard
+                  </Link>
+                </>
+              ) : company.isClaimed ? (
+                <>
+                  <div className="text-sm text-muted">
+                    This business profile is already linked to a verified owner account.
+                  </div>
+                  <Link to="/register-business" className="btn btn-outline btn-sm">
+                    List Another Business
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <div className="text-sm text-muted">
+                    <ShieldCheck size={15} className="text-primary me-1" />
+                    <strong>Pre-listed directory business:</strong> Ownership verification &amp; claiming are handled via administrator review. Existing listings remain separate from Google accounts.
+                  </div>
+                  <Link to="/register-business" className="btn btn-outline-primary btn-sm">
+                    Add New Business
+                  </Link>
+                </>
+              )}
+            </div>
+          </div>
+        )}
+
         <div className="row g-4 align-items-start">
           <div className="col-12 col-lg-8">
             {/* B. Company Overview */}
@@ -502,7 +595,7 @@ export function CompanyDetailsPage() {
                           No: {cert.certificateNumber}
                         </div>
                         <div className="text-xs text-muted" style={{ marginTop: 4 }}>
-                          Issued: {formatDate(cert.issueDate)} • Valid till: {formatDate(cert.expiryDate)}
+                          Issued: {formatDate(cert.issueDate)} | Valid till: {formatDate(cert.expiryDate)}
                         </div>
                       </div>
                     </div>
@@ -585,9 +678,9 @@ export function CompanyDetailsPage() {
 
               <div className="static-map-placeholder">
                 <MapPin size={28} className="text-primary" style={{ margin: '0 auto 0.4rem' }} />
-                <div className="fw-600 text-sm">Static Location Map Placeholder</div>
+                <div className="fw-600 text-sm">Location Map Preview</div>
                 <p className="text-xs text-muted" style={{ maxWidth: 460, margin: '0.25rem auto 0.75rem' }}>
-                  Interactive map APIs are excluded in this frontend-only build. Use the Get Directions link to open coordinates in OpenStreetMap.
+                  Use the Location Map link above to open exact branch directions in OpenStreetMap.
                 </p>
                 <div className="text-xs fw-600 text-primary">
                   {branch.city}, {branch.district} District, Tamil Nadu — {branch.pincode}
@@ -632,17 +725,32 @@ export function CompanyDetailsPage() {
                         <div className="text-sm flex-between" style={{ marginBottom: 4 }}>
                           <span className="flex-center">
                             <Phone size={14} className="text-primary" />
-                            <a href={`tel:${cp.phone}`}>{cp.phone}</a>
+                            {String(cp.phone).includes('X') ? (
+                              <span>{cp.phone}</span>
+                            ) : (
+                              <a href={`tel:${cp.phone}`}>{cp.phone}</a>
+                            )}
                           </span>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
-                            style={{ padding: '0.15rem 0.4rem' }}
-                            onClick={() => handleCopyText(cp.phone, 'Phone')}
-                            aria-label="Copy phone number"
-                          >
-                            <Copy size={13} />
-                          </button>
+                          {String(cp.phone).includes('X') ? (
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-sm"
+                              style={{ padding: '0.15rem 0.4rem' }}
+                              onClick={() => setShowCallModal(true)}
+                            >
+                              Reveal
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-sm"
+                              style={{ padding: '0.15rem 0.4rem' }}
+                              onClick={() => handleCopyText(cp.phone, 'Phone')}
+                              aria-label="Copy phone number"
+                            >
+                              <Copy size={13} />
+                            </button>
+                          )}
                         </div>
                       )}
                       {cp.email && (
@@ -694,9 +802,9 @@ export function CompanyDetailsPage() {
               <table className="timings-table">
                 <tbody>
                   {company.timings.map((slot) => (
-                    <tr key={slot.day}>
+                    <tr key={slot.day} className={slot.day === todayDayName ? 'is-today' : ''}>
                       <td className="fw-600">{slot.day}</td>
-                      <td style={{ textAlign: 'right', color: slot.isClosed ? 'var(--color-danger)' : 'var(--color-text-secondary)' }}>
+                      <td style={{ textAlign: 'right', color: slot.isClosed ? 'var(--color-danger)' : 'inherit' }}>
                         {slot.isClosed
                           ? 'Closed'
                           : `${formatTime12h(slot.openTime)} – ${formatTime12h(slot.closeTime)}`}
@@ -730,6 +838,7 @@ export function CompanyDetailsPage() {
                   <CompanyCard
                     company={sim}
                     variant="grid"
+                    onCallClick={(c, ch) => setCallModalState({ company: c, channel: ch || 'call' })}
                     onEnquiryClick={(c) => setEnquiryModalData({ company: c, product: null })}
                   />
                 </div>
@@ -741,10 +850,17 @@ export function CompanyDetailsPage() {
 
       {/* Mobile-First Sticky Action Bar */}
       <div className="mobile-sticky-cta d-md-none">
-        {company.phone && (
-          <a href={`tel:${company.phone}`} className="btn btn-outline flex-fill">
+        {(company.phone || company.contactRestricted) && (
+          <button
+            type="button"
+            className="btn btn-outline flex-fill"
+            onClick={() => {
+              CompanyController.recordClick(company.id, 'call');
+              setCallModalState({ company, channel: 'call' });
+            }}
+          >
             <Phone size={16} /> Call Now
-          </a>
+          </button>
         )}
         <button
           type="button"
@@ -760,6 +876,13 @@ export function CompanyDetailsPage() {
         onClose={() => setLightbox(null)}
         imageUrl={lightbox?.url}
         caption={lightbox?.caption}
+      />
+
+      <CallModal
+        isOpen={Boolean(callModalState.company)}
+        onClose={() => setCallModalState({ company: null, channel: 'call' })}
+        company={callModalState.company}
+        initialChannel={callModalState.channel}
       />
 
       <EnquiryModal

@@ -9,6 +9,33 @@ export function isValidPhone(phone) {
   return digits.length >= 10 && digits.length <= 13;
 }
 
+export function normalizeIndianPhoneE164(phone) {
+  if (!phone) return '';
+  let digits = String(phone).replace(/\D/g, '');
+  if (digits.length === 11 && digits.startsWith('0')) {
+    digits = digits.slice(1);
+  } else if (digits.length === 12 && digits.startsWith('91')) {
+    digits = digits.slice(2);
+  }
+  if (!/^[6-9]\d{9}$/.test(digits)) {
+    return '';
+  }
+  return `+91${digits}`;
+}
+
+export function isValidIndianMobile(phone) {
+  return Boolean(normalizeIndianPhoneE164(phone));
+}
+
+export function formatWhatsAppDigits(rawPhone) {
+  const clean = String(rawPhone || '').trim();
+  if (!clean) return '';
+  const e164 = normalizeIndianPhoneE164(clean);
+  if (e164) return e164.replace(/\D/g, '');
+  const digits = clean.replace(/\D/g, '');
+  return digits.length >= 10 ? digits : '';
+}
+
 export function isValidPincode(pincode) {
   if (!pincode) return false;
   return /^[6]\d{5}$/.test(String(pincode).trim());
@@ -104,4 +131,35 @@ export function validateWizardStep(step, data) {
       break;
   }
   return errors;
+}
+
+const ALLOWED_IMAGE_MIME_TYPES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/jpg',
+  'image/webp'
+]);
+
+/**
+ * Validates client-selected image uploads before base64 encoding or Storage upload.
+ */
+export function validateImageUpload(file, maxBytes = 2 * 1024 * 1024) {
+  if (!file) {
+    return { valid: false, error: 'No image file selected.' };
+  }
+  const mime = String(file.type || '').toLowerCase();
+  if (!ALLOWED_IMAGE_MIME_TYPES.has(mime)) {
+    return {
+      valid: false,
+      error: 'Only PNG, JPG/JPEG, or WebP images are allowed.'
+    };
+  }
+  if (typeof file.size === 'number' && file.size > maxBytes) {
+    const maxMb = (maxBytes / (1024 * 1024)).toFixed(1).replace(/\.0$/, '');
+    return {
+      valid: false,
+      error: `Image must be ${maxMb} MB or smaller.`
+    };
+  }
+  return { valid: true, error: '' };
 }

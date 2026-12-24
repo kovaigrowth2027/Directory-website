@@ -9,7 +9,7 @@ export function ToastContainer() {
 
   const iconFor = (type) => {
     if (type === 'success') return <CheckCircle2 size={18} color="#15803D" />;
-    if (type === 'error') return <AlertCircle size={18} color="#B91C1C" />;
+    if (type === 'error') return <AlertCircle size={18} color="#DC2626" />;
     return <Info size={18} color="#0F4C81" />;
   };
 
@@ -36,13 +36,6 @@ export function ToastContainer() {
           style={{
             backgroundColor: '#FFFFFF',
             border: '1px solid var(--color-border-strong)',
-            borderLeft: `4px solid ${
-              t.type === 'success'
-                ? '#15803D'
-                : t.type === 'error'
-                ? '#B91C1C'
-                : '#0F4C81'
-            }`,
             borderRadius: 'var(--radius-md)',
             boxShadow: 'var(--shadow-lg)',
             padding: '0.85rem 1rem',

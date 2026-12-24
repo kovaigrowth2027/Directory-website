@@ -1,39 +1,39 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { MapPin, Search, X } from 'lucide-react';
+import { Building2, Search, Tag, X } from 'lucide-react';
 import { SearchController } from '../../../controllers/SearchController';
-import { POPULAR_SEARCHES, TN_CITIES } from '../../../utils/constants';
+import { POPULAR_SEARCHES } from '../../../utils/constants';
 import './SearchBar.css';
 
 export function SearchBar({
   initialQuery = '',
-  initialLocation = '',
+  initialMode = 'firm',
   onSearch,
   compact = false,
   showPopular = false,
-  darkLabels = false
+  darkLabels = false,
+  centered = false,
+  heroPill = false
 }) {
   const navigate = useNavigate();
-  const [query, setQuery] = useState(initialQuery);
-  const [location, setLocation] = useState(initialLocation);
+  const [searchMode, setSearchMode] = useState(initialMode === 'keyword' ? 'keyword' : 'firm');
+  const [term, setTerm] = useState(initialQuery);
   const [suggestions, setSuggestions] = useState([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
-  const [showCityHints, setShowCityHints] = useState(false);
   const wrapperRef = useRef(null);
 
   useEffect(() => {
-    setQuery(initialQuery);
+    setTerm(initialQuery);
   }, [initialQuery]);
 
   useEffect(() => {
-    setLocation(initialLocation);
-  }, [initialLocation]);
+    setSearchMode(initialMode === 'keyword' ? 'keyword' : 'firm');
+  }, [initialMode]);
 
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (wrapperRef.current && !wrapperRef.current.contains(e.target)) {
         setShowSuggestions(false);
-        setShowCityHints(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -43,9 +43,13 @@ export function SearchBar({
   useEffect(() => {
     let active = true;
     const timer = setTimeout(async () => {
-      if (query.trim().length >= 2) {
-        const results = await SearchController.fetchSuggestions(query);
-        if (active) setSuggestions(results);
+      if (term.trim().length >= 2) {
+        try {
+          const results = await SearchController.fetchSuggestions(term, searchMode);
+          if (active) setSuggestions(results || []);
+        } catch {
+          if (active) setSuggestions([]);
+        }
       } else {
         setSuggestions([]);
       }
@@ -54,17 +58,28 @@ export function SearchBar({
       active = false;
       clearTimeout(timer);
     };
-  }, [query]);
+  }, [term, searchMode]);
 
-  const executeSearch = (qVal = query, locVal = location) => {
+  const executeSearch = (value = term, mode = searchMode) => {
     setShowSuggestions(false);
-    setShowCityHints(false);
+    const cleanVal = String(value || '').trim();
+    const activeMode = mode === 'keyword' ? 'keyword' : 'firm';
+    const payload = {
+      searchMode: activeMode,
+      query: activeMode === 'firm' ? cleanVal : '',
+      keyword: activeMode === 'keyword' ? cleanVal : ''
+    };
+
     if (onSearch) {
-      onSearch({ query: qVal, location: locVal });
+      onSearch(payload);
     } else {
       const params = new URLSearchParams();
-      if (qVal.trim()) params.set('q', qVal.trim());
-      if (locVal.trim()) params.set('location', locVal.trim());
+      if (activeMode === 'keyword') {
+        params.set('mode', 'keyword');
+        if (cleanVal) params.set('kw', cleanVal);
+      } else if (cleanVal) {
+        params.set('q', cleanVal);
+      }
       navigate(`/search?${params.toString()}`);
     }
   };
@@ -75,48 +90,87 @@ export function SearchBar({
   };
 
   const handleClear = () => {
-    setQuery('');
-    setLocation('');
+    setTerm('');
     setSuggestions([]);
     if (onSearch) {
-      onSearch({ query: '', location: '' });
+      onSearch({
+        searchMode,
+        query: '',
+        keyword: ''
+      });
     }
   };
 
-  const matchingCities = TN_CITIES.filter((c) =>
-    !location.trim()
-      ? true
-      : c.name.toLowerCase().includes(location.toLowerCase()) ||
-        c.district.toLowerCase().includes(location.toLowerCase())
-  ).slice(0, 6);
+  const handleModeChange = (nextMode) => {
+    const normalized = nextMode === 'keyword' ? 'keyword' : 'firm';
+    setSearchMode(normalized);
+    setSuggestions([]);
+    setShowSuggestions(false);
+  };
+
+  const isKeywordMode = searchMode === 'keyword';
 
   return (
-    <div className="search-bar-wrapper" ref={wrapperRef}>
+    <div className={`search-bar-wrapper ${heroPill ? 'search-bar-hero-pill' : ''}`} ref={wrapperRef}>
+      <div
+        className={`search-mode-tabs ${heroPill ? 'search-mode-tabs-dark' : ''} ${centered ? 'justify-content-center' : ''}`}
+        role="tablist"
+        aria-label="Choose search type"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={!isKeywordMode}
+          className={`search-mode-tab ${!isKeywordMode ? 'active' : ''}`}
+          onClick={() => handleModeChange('firm')}
+        >
+          <Building2 size={14} aria-hidden="true" />
+          <span>Company / Firm</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={isKeywordMode}
+          className={`search-mode-tab ${isKeywordMode ? 'active' : ''}`}
+          onClick={() => handleModeChange('keyword')}
+        >
+          <Tag size={14} aria-hidden="true" />
+          <span>Keyword Search</span>
+        </button>
+      </div>
+
       <form
         className={`search-bar-form ${compact ? 'compact' : ''}`}
         onSubmit={handleSubmit}
         role="search"
-        aria-label="Search Tamil Nadu businesses"
       >
-        <div className="search-input-group">
-          <Search size={18} className="search-input-icon" aria-hidden="true" />
+        <div className="search-input-group search-input-group-single">
+          {isKeywordMode ? (
+            <Tag size={18} className="search-input-icon text-primary" aria-hidden="true" />
+          ) : (
+            <Search size={18} className="search-input-icon" aria-hidden="true" />
+          )}
           <input
             type="text"
             className="search-field"
-            value={query}
+            value={term}
             onFocus={() => setShowSuggestions(true)}
             onChange={(e) => {
-              setQuery(e.target.value);
+              setTerm(e.target.value);
               setShowSuggestions(true);
             }}
-            placeholder="AI Search: e.g. 'ISO cotton dyeing Peelamedu' or CNC, Pumps..."
-            aria-label="What are you looking for?"
+            placeholder={
+              isKeywordMode
+                ? 'Enter keyword (e.g. Ladies Hostel, Textile Machinery, CNC)...'
+                : 'Search company name, firm, product or category...'
+            }
+            aria-label={isKeywordMode ? 'Search by business keyword' : 'Search company names, firms, or categories'}
           />
-          {query && (
+          {term && (
             <button
               type="button"
               className="search-clear-btn"
-              onClick={() => setQuery('')}
+              onClick={() => setTerm('')}
               aria-label="Clear search query"
             >
               <X size={15} />
@@ -131,11 +185,15 @@ export function SearchBar({
                   type="button"
                   className="search-suggestion-item"
                   onClick={() => {
-                    setQuery(item);
-                    executeSearch(item, location);
+                    setTerm(item);
+                    executeSearch(item, searchMode);
                   }}
                 >
-                  <Search size={14} className="text-muted" />
+                  {isKeywordMode ? (
+                    <Tag size={14} className="text-primary" />
+                  ) : (
+                    <Search size={14} className="text-muted" />
+                  )}
                   <span>{item}</span>
                 </button>
               ))}
@@ -143,55 +201,7 @@ export function SearchBar({
           )}
         </div>
 
-        <div className="search-location-group">
-          <MapPin size={18} className="search-input-icon" aria-hidden="true" />
-          <input
-            type="text"
-            className="search-field"
-            value={location}
-            onFocus={() => setShowCityHints(true)}
-            onChange={(e) => {
-              setLocation(e.target.value);
-              setShowCityHints(true);
-            }}
-            placeholder="Area in Coimbatore (e.g. Peelamedu, RS Puram)"
-            aria-label="Coimbatore Area or Location"
-          />
-          {location && (
-            <button
-              type="button"
-              className="search-clear-btn"
-              onClick={() => setLocation('')}
-              aria-label="Clear location"
-            >
-              <X size={15} />
-            </button>
-          )}
-
-          {showCityHints && matchingCities.length > 0 && (
-            <div className="search-suggestions-dropdown" role="listbox">
-              {matchingCities.map((c) => (
-                <button
-                  key={c.name}
-                  type="button"
-                  className="search-suggestion-item"
-                  onClick={() => {
-                    setLocation(c.name);
-                    setShowCityHints(false);
-                  }}
-                >
-                  <MapPin size={14} className="text-primary" />
-                  <span>
-                    {c.name}{' '}
-                    <span className="text-xs text-muted">({c.district} District)</span>
-                  </span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {(query || location) && compact && (
+        {term && compact && (
           <button
             type="button"
             className="btn btn-ghost btn-sm"
@@ -202,31 +212,34 @@ export function SearchBar({
           </button>
         )}
 
-        <button type="submit" className="btn btn-accent search-submit-btn">
+        <button
+          type="submit"
+          className={`btn ${heroPill ? 'btn-accent' : 'btn-primary'} search-submit-btn`}
+        >
           <Search size={17} />
           Search
         </button>
       </form>
 
       {showPopular && (
-        <div className="popular-searches-row">
+        <div className={`popular-searches-row ${centered ? 'justify-content-center' : ''}`}>
           <span
             className="text-xs fw-600"
-            style={{ color: darkLabels ? '#E2E8F0' : 'var(--color-text-secondary)' }}
+            style={{ color: darkLabels ? '#E2E8F0' : 'var(--color-text-muted)' }}
           >
-            Popular searches:
+            Popular:
           </span>
-          {POPULAR_SEARCHES.map((term) => (
+          {POPULAR_SEARCHES.map((tag) => (
             <button
-              key={term}
+              key={tag}
               type="button"
               className="popular-tag-btn"
               onClick={() => {
-                setQuery(term);
-                executeSearch(term, location);
+                setTerm(tag);
+                executeSearch(tag, searchMode);
               }}
             >
-              {term}
+              {tag}
             </button>
           ))}
         </div>

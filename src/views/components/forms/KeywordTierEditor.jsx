@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Plus, Sparkles, Tag, X } from 'lucide-react';
+import { Plus, Search, Tag, X } from 'lucide-react';
 import { KEYWORD_LIMITS } from '../../../utils/constants';
 
 const TIERS = [
@@ -95,7 +95,7 @@ export function KeywordTierEditor({
             className="btn btn-outline-primary btn-sm"
             onClick={onSuggestKeywords}
           >
-            <Sparkles size={14} /> AI Suggest Keywords
+            <Search size={14} /> Suggest Keywords
           </button>
         )}
       </div>

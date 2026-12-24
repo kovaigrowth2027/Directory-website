@@ -9,6 +9,10 @@ export const CategoryController = {
     return categoryService.getCategoryBySlug(slug);
   },
 
+  async ensureCategoryHierarchy(categoryName, subcategoryName = '') {
+    return categoryService.ensureCategoryHierarchy(categoryName, subcategoryName);
+  },
+
   async saveCategory(payload) {
     return categoryService.saveCategory(payload);
   },

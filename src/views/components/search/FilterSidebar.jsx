@@ -1,191 +1,240 @@
 import React, { useState } from 'react';
-import { ChevronDown, ChevronUp, RotateCcw, SlidersHorizontal } from 'lucide-react';
+import { Building2, ChevronDown, ChevronUp, Filter, RotateCcw, Star } from 'lucide-react';
 import { BUSINESS_TYPES } from '../../../utils/constants';
 import './FilterSidebar.css';
+
+const RATING_OPTIONS = [
+  { value: 0, label: 'Any Rating' },
+  { value: 4.5, label: '4.5 & above' },
+  { value: 4, label: '4.0 & above' },
+  { value: 3.5, label: '3.5 & above' }
+];
 
 export function FilterSidebar({
   filters,
   categories = [],
-  facets = { cities: [], districts: [] },
   onFilterChange,
-  onClearFilters
+  onClearFilters,
+  idPrefix = 'desk'
 }) {
-  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [showAllCats, setShowAllCats] = useState(false);
   const selectedCategory = categories.find((c) => c.id === filters.categoryId);
   const subcategories = selectedCategory?.subcategories || [];
+  const INITIAL_CAT_LIMIT = 8;
+  const visibleCategories = showAllCats ? categories : categories.slice(0, INITIAL_CAT_LIMIT);
+  const hiddenCount = Math.max(0, categories.length - INITIAL_CAT_LIMIT);
 
   return (
     <aside className="filter-sidebar" aria-label="Business search filters">
       <div className="filter-header">
-        <div className="flex-center">
-          <SlidersHorizontal size={17} className="text-primary" />
-          <h2 style={{ fontSize: '1rem', margin: 0 }}>Filter Listings</h2>
+        <div className="d-flex align-items-center gap-2">
+          <Filter size={16} className="text-primary" aria-hidden="true" />
+          <h2 className="h6 fw-700 mb-0">Filters</h2>
         </div>
         <button
           type="button"
-          className="btn btn-ghost btn-sm"
+          className="btn btn-ghost btn-sm text-primary fw-600"
           onClick={onClearFilters}
-          style={{ padding: '0.25rem 0.5rem' }}
+          style={{ padding: '0.2rem 0.45rem', fontSize: '0.78rem' }}
         >
-          <RotateCcw size={14} />
-          Reset
+          Reset All
         </button>
       </div>
 
-      <div className="filter-section">
-        <label className="filter-label" htmlFor="filter-category">
-          Category
-        </label>
-        <select
-          id="filter-category"
-          className="form-control"
-          value={filters.categoryId}
-          onChange={(e) =>
-            onFilterChange({ categoryId: e.target.value, subcategoryId: '' })
-          }
-        >
-          <option value="">All Categories</option>
-          {categories.map((cat) => (
-            <option key={cat.id} value={cat.id}>
-              {cat.name}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      {subcategories.length > 0 && (
-        <div className="filter-section">
-          <label className="filter-label" htmlFor="filter-subcategory">
-            Subcategory
+      {/* Category Checkbox List */}
+      <div className="filter-group">
+        <div className="filter-group-title">Category</div>
+        <div className="d-flex flex-column gap-2 search-cat-scroll">
+          <label className="filter-check-row" htmlFor={`${idPrefix}-cat-all`}>
+            <input
+              id={`${idPrefix}-cat-all`}
+              type="checkbox"
+              checked={!filters.categoryId}
+              onChange={() => onFilterChange({ categoryId: '', subcategoryId: '' })}
+            />
+            <span>All Categories</span>
           </label>
-          <select
-            id="filter-subcategory"
-            className="form-control"
-            value={filters.subcategoryId}
-            onChange={(e) => onFilterChange({ subcategoryId: e.target.value })}
-          >
-            <option value="">All Subcategories</option>
-            {subcategories.map((sub) => (
-              <option key={sub.id} value={sub.id}>
-                {sub.name}
-              </option>
-            ))}
-          </select>
+          {visibleCategories.map((cat) => {
+            const checked = filters.categoryId === cat.id;
+            const inputId = `${idPrefix}-cat-${cat.id}`;
+            return (
+              <label key={cat.id} className="filter-check-row" htmlFor={inputId}>
+                <input
+                  id={inputId}
+                  type="checkbox"
+                  checked={checked}
+                  onChange={() =>
+                    onFilterChange({
+                      categoryId: checked ? '' : cat.id,
+                      subcategoryId: ''
+                    })
+                  }
+                />
+                <span>{cat.name}</span>
+              </label>
+            );
+          })}
         </div>
-      )}
 
-      <div className="filter-section">
-        <label className="filter-label" htmlFor="filter-city">
-          Area / Locality (Coimbatore)
-        </label>
-        <select
-          id="filter-city"
-          className="form-control"
-          value={filters.city}
-          onChange={(e) => onFilterChange({ city: e.target.value })}
-        >
-          <option value="">All Coimbatore Areas</option>
-          {facets.cities.map((city) => (
-            <option key={city} value={city}>
-              {city}
-            </option>
-          ))}
-        </select>
+        {hiddenCount > 0 && (
+          <button
+            type="button"
+            className="filter-show-more-btn"
+            onClick={() => setShowAllCats((prev) => !prev)}
+          >
+            {showAllCats ? (
+              <>
+                <ChevronUp size={13} aria-hidden="true" />
+                <span>Show Less</span>
+              </>
+            ) : (
+              <>
+                <ChevronDown size={13} aria-hidden="true" />
+                <span>Show More ({hiddenCount})</span>
+              </>
+            )}
+          </button>
+        )}
+
+        {subcategories.length > 0 && (
+          <div className="mt-3">
+            <label className="filter-group-title mb-1 d-block" htmlFor={`${idPrefix}-subcategory`}>
+              Subcategory
+            </label>
+            <select
+              id={`${idPrefix}-subcategory`}
+              className="form-select form-select-sm"
+              value={filters.subcategoryId}
+              onChange={(e) => onFilterChange({ subcategoryId: e.target.value })}
+            >
+              <option value="">All Subcategories</option>
+              {subcategories.map((sub) => (
+                <option key={sub.id} value={sub.id}>
+                  {sub.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
       </div>
 
-      <div className="filter-section">
-        <label className="filter-label" htmlFor="filter-business-type">
-          Business Type
+      {/* Rating Radios with Gold Stars */}
+      <div className="filter-group">
+        <div className="filter-group-title d-flex align-items-center gap-1">
+          <Star size={13} fill="currentColor" style={{ color: 'var(--color-accent-hover)' }} aria-hidden="true" />
+          <span>Rating</span>
+        </div>
+        <div className="d-flex flex-column gap-2">
+          {RATING_OPTIONS.map((opt) => {
+            const radioId = `${idPrefix}-rate-${opt.value}`;
+            return (
+              <div className="form-check mb-0" key={opt.value}>
+                <input
+                  className="form-check-input"
+                  type="radio"
+                  name={`${idPrefix}-rating`}
+                  id={radioId}
+                  checked={Number(filters.minRating || 0) === opt.value}
+                  onChange={() => onFilterChange({ minRating: opt.value })}
+                />
+                <label className="form-check-label small d-inline-flex align-items-center gap-1" htmlFor={radioId}>
+                  {opt.value > 0 && (
+                    <Star size={12} fill="currentColor" style={{ color: 'var(--color-accent-hover)' }} aria-hidden="true" />
+                  )}
+                  <span>{opt.label}</span>
+                </label>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Business Type & Product Filter */}
+      <div className="filter-group">
+        <label className="filter-group-title d-flex align-items-center gap-1" htmlFor={`${idPrefix}-business-type`}>
+          <Building2 size={13} className="text-primary" aria-hidden="true" />
+          <span>Business Type</span>
         </label>
         <select
-          id="filter-business-type"
-          className="form-control"
+          id={`${idPrefix}-business-type`}
+          className="form-select form-select-sm mb-3"
           value={filters.businessType}
           onChange={(e) => onFilterChange({ businessType: e.target.value })}
         >
-          <option value="">All Business Types</option>
+          <option value="">All Businesses</option>
           {BUSINESS_TYPES.map((bt) => (
             <option key={bt} value={bt}>
               {bt}
             </option>
           ))}
         </select>
+
+        <label className="filter-group-title d-block" htmlFor={`${idPrefix}-product-service`}>
+          Product / Service
+        </label>
+        <input
+          id={`${idPrefix}-product-service`}
+          type="text"
+          className="form-control form-control-sm"
+          placeholder="e.g. Impeller, Boxes"
+          value={filters.productServiceQuery}
+          onChange={(e) => onFilterChange({ productServiceQuery: e.target.value })}
+        />
       </div>
 
-      <div className="filter-section d-flex flex-column gap-2">
-        <label className="filter-checkbox">
+      {/* Open Now Switch + Verification Checks */}
+      <div className="filter-group">
+        <div className="form-check form-switch mb-2">
           <input
+            className="form-check-input"
             type="checkbox"
-            checked={filters.verifiedOnly}
+            role="switch"
+            id={`${idPrefix}-open-now`}
+            checked={Boolean(filters.openNowOnly)}
+            onChange={(e) => onFilterChange({ openNowOnly: e.target.checked })}
+          />
+          <label className="form-check-label small fw-600" htmlFor={`${idPrefix}-open-now`}>
+            Open Now only
+          </label>
+        </div>
+
+        <label className="filter-check-row mb-2" htmlFor={`${idPrefix}-verified-only`}>
+          <input
+            id={`${idPrefix}-verified-only`}
+            type="checkbox"
+            checked={Boolean(filters.verifiedOnly)}
             onChange={(e) => onFilterChange({ verifiedOnly: e.target.checked })}
           />
           <span>Verified Businesses Only</span>
         </label>
+
+        <label className="filter-check-row" htmlFor={`${idPrefix}-trusted-only`}>
+          <input
+            id={`${idPrefix}-trusted-only`}
+            type="checkbox"
+            checked={Boolean(filters.trustedOnly)}
+            onChange={(e) => onFilterChange({ trustedOnly: e.target.checked })}
+          />
+          <span>Trusted Listings Only</span>
+        </label>
       </div>
 
-      <div>
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm"
-          style={{ width: '100%', justifyContent: 'space-between', padding: '0.4rem 0' }}
-          onClick={() => setShowAdvanced((s) => !s)}
-        >
-          <span>More Filters (Pincode, Rating, Open Now)</span>
-          {showAdvanced ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-        </button>
+      <button
+        type="button"
+        className="btn btn-outline btn-sm w-100 rounded-pill"
+        onClick={onClearFilters}
+      >
+        <RotateCcw size={14} aria-hidden="true" />
+        Reset Filters
+      </button>
 
-        {showAdvanced && (
-          <div style={{ marginTop: '0.85rem', display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
-            <div>
-              <label className="filter-label" htmlFor="filter-pincode">Pincode</label>
-              <input
-                id="filter-pincode"
-                type="text"
-                className="form-control"
-                maxLength={6}
-                placeholder="e.g. 641021"
-                value={filters.pincode}
-                onChange={(e) => onFilterChange({ pincode: e.target.value })}
-              />
-            </div>
-
-            <div>
-              <label className="filter-label" htmlFor="filter-product-service">Product / Service Keyword</label>
-              <input
-                id="filter-product-service"
-                type="text"
-                className="form-control"
-                placeholder="e.g. Impeller, Boxes"
-                value={filters.productServiceQuery}
-                onChange={(e) => onFilterChange({ productServiceQuery: e.target.value })}
-              />
-            </div>
-
-            <div>
-              <label className="filter-label" htmlFor="filter-rating">Minimum Rating</label>
-              <select
-                id="filter-rating"
-                className="form-control"
-                value={filters.minRating}
-                onChange={(e) => onFilterChange({ minRating: Number(e.target.value) })}
-              >
-                <option value={0}>Any Rating</option>
-                <option value={4.5}>4.5★ &amp; above</option>
-                <option value={4}>4.0★ &amp; above</option>
-                <option value={3.5}>3.5★ &amp; above</option>
-              </select>
-            </div>
-
-            <label className="filter-checkbox">
-              <input
-                type="checkbox"
-                checked={filters.openNowOnly}
-                onChange={(e) => onFilterChange({ openNowOnly: e.target.checked })}
-              />
-              <span>Currently Open</span>
-            </label>
-          </div>
-        )}
+      <div className="filter-skyline-footer" aria-hidden="true">
+        <svg viewBox="0 0 260 54" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path
+            d="M0 54H260V48H246V26H226V48H216V18H194V48H182V30H166V48H146V14L138 6L130 14V22H122V48H110V28H88V48H76V12H54V48H40V32H20V48H0V54Z"
+            fill="currentColor"
+          />
+        </svg>
       </div>
     </aside>
   );

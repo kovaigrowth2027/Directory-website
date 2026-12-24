@@ -35,13 +35,13 @@ export function DashboardLayout({
         <div className="dashboard-grid">
           <aside className={`dashboard-sidebar ${mobileNavOpen ? 'open-mobile' : ''}`}>
             <div className="dashboard-sidebar-header">
-              <div className="text-xs fw-600 text-primary" style={{ textTransform: 'uppercase' }}>
+              <div className="dashboard-role-label">
                 {roleLabel}
               </div>
-              <div className="fw-600" style={{ fontSize: '1rem' }}>
-                {user?.fullName || 'Demo Account'}
+              <div className="dashboard-user-name">
+                {user?.fullName || user?.email || 'Account'}
               </div>
-              <div className="text-xs text-muted">{user?.email || 'Interactive Frontend Preview'}</div>
+              <div className="dashboard-user-sub">{user?.email || user?.mobile || 'Signed-in Account'}</div>
             </div>
 
             <nav className="dashboard-nav" aria-label={`${roleLabel} navigation`}>
@@ -64,10 +64,10 @@ export function DashboardLayout({
                     </span>
                     {typeof item.badge === 'number' && item.badge > 0 && (
                       <span
-                        className="badge"
+                        className="dashboard-nav-badge"
                         style={{
-                          backgroundColor: active ? 'rgba(255,255,255,0.2)' : 'var(--color-bg-muted)',
-                          color: active ? '#FFFFFF' : 'var(--color-text-primary)'
+                          backgroundColor: active ? '#FFFFFF' : 'var(--color-accent)',
+                          color: 'var(--color-text-primary)'
                         }}
                       >
                         {item.badge}

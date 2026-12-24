@@ -1,23 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import {
-  Award,
-  Building2,
-  Clock,
-  Edit,
-  ExternalLink,
-  Eye,
-  Image as ImageIcon,
-  LayoutDashboard,
-  MapPin,
-  MessageSquare,
-  Package,
-  Plus,
-  Settings,
-  Trash2,
-  Upload,
-  UserCheck
-} from 'lucide-react';
+import { AlertCircle, Award, Building2, Clock, Edit, ExternalLink, Eye, Image as ImageIcon, LayoutDashboard, MapPin, MessageSquare, Package, Plus, RefreshCw, Settings, ShieldCheck, Trash2, Upload, UserCheck } from 'lucide-react';
 import { AIController } from '../../../controllers/AIController';
 import { CategoryController } from '../../../controllers/CategoryController';
 import { CompanyController } from '../../../controllers/CompanyController';
@@ -25,32 +8,44 @@ import { EnquiryController } from '../../../controllers/EnquiryController';
 import { useAuth } from '../../../hooks/useAuth';
 import { useSEO } from '../../../hooks/useSEO';
 import { useToast } from '../../../hooks/useToast';
-import { BUSINESS_TYPES, ENQUIRY_STATUSES, TN_CITIES, USER_ROLES } from '../../../utils/constants';
+import { BUSINESS_TYPES, ENQUIRY_STATUSES, LISTING_STATUSES, TN_CITIES, USER_ROLES } from '../../../utils/constants';
 import { formatDate } from '../../../utils/formatHelper';
 import { AILeadBadge, PaidPlanBadge, StatusBadge, VerifiedBadge } from '../../components/common/Badge';
+import { AuthGate } from '../../components/common/AuthGate';
+import { EmptyState } from '../../components/common/EmptyState';
 import { KeywordTierEditor } from '../../components/forms/KeywordTierEditor';
 import { ListSkeleton } from '../../components/common/LoadingSkeleton';
+import { Pagination } from '../../components/common/Pagination';
 import { DashboardLayout } from '../../components/dashboard/DashboardLayout';
 import { StatCard } from '../../components/dashboard/StatCard';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { ImageLightboxModal } from '../../components/modals/ImageLightboxModal';
 import { Modal } from '../../components/modals/Modal';
 
+import { validateImageUpload } from '../../../utils/validationHelper';
+
+const OWNER_LIST_PAGE_SIZE = 10;
+
 export function BusinessDashboardPage() {
-  useSEO('Business Owner Dashboard — KovaiGrowth', 'Manage company profile, branches, products, certifications, gallery, office timings, and buyer enquiries.');
-  const { user, switchRole, updateProfile } = useAuth();
+  useSEO('Business Owner Dashboard — KovaiGrowth', 'Manage company profile, branches, products, certifications, gallery, office timings, claim status, and enquiries.');
+  const { user, isLiveBackend, updateProfile } = useAuth();
   const { showToast } = useToast();
   const [searchParams] = useSearchParams();
 
   const [activeTab, setActiveTab] = useState(() => searchParams.get('tab') || 'overview');
+  const [productsPage, setProductsPage] = useState(1);
+  const [enquiriesPage, setEnquiriesPage] = useState(1);
 
   useEffect(() => {
     const tabParam = searchParams.get('tab');
     if (tabParam) setActiveTab(tabParam);
   }, [searchParams]);
+  const [ownedCompanies, setOwnedCompanies] = useState([]);
+  const [claimRequests, setClaimRequests] = useState([]);
   const [company, setCompany] = useState(null);
   const [categories, setCategories] = useState([]);
   const [enquiries, setEnquiries] = useState([]);
+  const [clickStats, setClickStats] = useState({ callClicks: 0, whatsappClicks: 0, totalClicks: 0 });
   const [loading, setLoading] = useState(true);
 
   // Forms & modals
@@ -66,43 +61,70 @@ export function BusinessDashboardPage() {
   const [lightbox, setLightbox] = useState(null);
   const [ownerSettings, setOwnerSettings] = useState({ fullName: '', mobile: '' });
 
-  useEffect(() => {
-    if (!user || user.role !== USER_ROLES.OWNER) {
-      switchRole(USER_ROLES.OWNER);
+  const syncSelectedCompany = useCallback(async (selected) => {
+    setCompany(selected);
+    if (!selected) {
+      setEnquiries([]);
+      setClickStats({ callClicks: 0, whatsappClicks: 0, totalClicks: 0 });
+      return;
     }
-  }, [user, switchRole]);
+    setProfileForm({
+      name: selected.name,
+      shortProfile: selected.shortProfile,
+      description: selected.description,
+      yearEstablished: selected.yearEstablished,
+      businessType: selected.businessType,
+      employeeCount: selected.employeeCount,
+      website: selected.website,
+      email: selected.email,
+      phone: selected.phone,
+      whatsapp: selected.whatsapp
+    });
+    setTimingsDraft((selected.timings || []).map((t) => ({ ...t })));
+    const [enqs, clicks] = await Promise.all([
+      EnquiryController.loadForCompany(selected.id),
+      CompanyController.loadCompanyClickStats(selected.id)
+    ]);
+    setEnquiries(enqs);
+    setClickStats(clicks || { callClicks: 0, whatsappClicks: 0, totalClicks: 0 });
+  }, []);
+
+  const applyCompanyUpdate = useCallback((updated) => {
+    if (!updated) return;
+    setCompany(updated);
+    setOwnedCompanies((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
+  }, []);
 
   const loadWorkspace = useCallback(async () => {
+    if (!user?.id) {
+      setOwnedCompanies([]);
+      setClaimRequests([]);
+      setCompany(null);
+      setEnquiries([]);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
-      const ownerId = user?.id || '40000000-0000-4000-8000-000000000002';
-      const [comp, cats] = await Promise.all([
-        CompanyController.loadOwnerWorkspace(ownerId),
-        CategoryController.loadCategories()
+      const [list, cats, claims] = await Promise.all([
+        CompanyController.loadOwnerCompanies(user.id),
+        CategoryController.loadCategories(),
+        CompanyController.loadMyClaimRequests(user.id)
       ]);
-      setCompany(comp);
+      setOwnedCompanies(list);
       setCategories(cats);
-      if (comp) {
-        setProfileForm({
-          name: comp.name,
-          shortProfile: comp.shortProfile,
-          description: comp.description,
-          yearEstablished: comp.yearEstablished,
-          businessType: comp.businessType,
-          employeeCount: comp.employeeCount,
-          website: comp.website,
-          email: comp.email,
-          phone: comp.phone,
-          whatsapp: comp.whatsapp
-        });
-        setTimingsDraft(comp.timings.map((t) => ({ ...t })));
-        const enqs = await EnquiryController.loadForCompany(comp.id);
-        setEnquiries(enqs);
-      }
+      setClaimRequests(claims);
+      await syncSelectedCompany(list[0] || null);
+    } catch (err) {
+      showToast({
+        type: 'error',
+        title: 'Could Not Load Owner Workspace',
+        message: err?.message || 'Unable to load your business listings.'
+      });
     } finally {
       setLoading(false);
     }
-  }, [user?.id]);
+  }, [user?.id, syncSelectedCompany, showToast]);
 
   useEffect(() => {
     loadWorkspace();
@@ -116,19 +138,38 @@ export function BusinessDashboardPage() {
 
   const handleFileUpload = (file, cb) => {
     if (!file) return;
+    const validation = validateImageUpload(file);
+    if (!validation.valid) {
+      showToast({ type: 'error', title: 'Invalid Image File', message: validation.error });
+      return;
+    }
     const reader = new FileReader();
-    reader.onload = () => cb(reader.result);
+    reader.onload = async () => {
+      try {
+        await cb(reader.result);
+      } catch (err) {
+        showToast({ type: 'error', message: err?.message || 'Image upload failed.' });
+      }
+    };
     reader.readAsDataURL(file);
   };
 
   const handleSaveCompanyProfile = async (e) => {
     e.preventDefault();
-    const updated = await CompanyController.updateCompany(company.id, {
-      ...profileForm,
-      yearEstablished: Number(profileForm.yearEstablished)
-    });
-    setCompany(updated);
-    showToast({ type: 'success', title: 'Company Updated', message: 'Changes updated in active session state.' });
+    try {
+      const updated = await CompanyController.updateCompany(company.id, {
+        ...profileForm,
+        yearEstablished: profileForm.yearEstablished ? Number(profileForm.yearEstablished) : null
+      });
+      applyCompanyUpdate(updated);
+      showToast({
+        type: 'success',
+        title: 'Company Updated',
+        message: isLiveBackend ? 'Company profile saved.' : 'Changes updated in active session state.'
+      });
+    } catch (err) {
+      showToast({ type: 'error', message: err?.message || 'Could not update company profile.' });
+    }
   };
 
   const handleToggleCategory = async (catId) => {
@@ -140,25 +181,37 @@ export function BusinessDashboardPage() {
       showToast({ type: 'error', message: 'Company must belong to at least one category.' });
       return;
     }
-    const updated = await CompanyController.updateCompany(company.id, { categoryIds: nextIds });
-    setCompany(updated);
-    showToast({ type: 'success', message: 'Business categories updated.' });
+    try {
+      const updated = await CompanyController.updateCompany(company.id, { categoryIds: nextIds });
+      applyCompanyUpdate(updated);
+      showToast({ type: 'success', message: 'Business categories updated.' });
+    } catch (err) {
+      showToast({ type: 'error', message: err?.message || 'Failed to update categories.' });
+    }
   };
 
   const handleSaveBranch = async (e) => {
     e.preventDefault();
-    const updated = await CompanyController.saveBranch(company.id, branchModal);
-    setCompany(updated);
-    setBranchModal(null);
-    showToast({ type: 'success', message: 'Branch saved in session state.' });
+    try {
+      const updated = await CompanyController.saveBranch(company.id, branchModal);
+      applyCompanyUpdate(updated);
+      setBranchModal(null);
+      showToast({ type: 'success', message: 'Branch saved.' });
+    } catch (err) {
+      showToast({ type: 'error', message: err?.message || 'Failed to save branch.' });
+    }
   };
 
   const handleSaveContact = async (e) => {
     e.preventDefault();
-    const updated = await CompanyController.saveContact(company.id, contactModal);
-    setCompany(updated);
-    setContactModal(null);
-    showToast({ type: 'success', message: 'Contact person updated.' });
+    try {
+      const updated = await CompanyController.saveContact(company.id, contactModal);
+      applyCompanyUpdate(updated);
+      setContactModal(null);
+      showToast({ type: 'success', message: 'Contact person updated.' });
+    } catch (err) {
+      showToast({ type: 'error', message: err?.message || 'Failed to save contact person.' });
+    }
   };
 
   const handleSaveProduct = async (e) => {
@@ -167,10 +220,14 @@ export function BusinessDashboardPage() {
       showToast({ type: 'error', message: 'Product/service name is required.' });
       return;
     }
-    const updated = await CompanyController.saveProduct(company.id, productModal);
-    setCompany(updated);
-    setProductModal(null);
-    showToast({ type: 'success', message: 'Product/service saved.' });
+    try {
+      const updated = await CompanyController.saveProduct(company.id, productModal);
+      applyCompanyUpdate(updated);
+      setProductModal(null);
+      showToast({ type: 'success', message: 'Product/service saved.' });
+    } catch (err) {
+      showToast({ type: 'error', message: err?.message || 'Failed to save product/service.' });
+    }
   };
 
   const handleSaveCert = async (e) => {
@@ -179,84 +236,332 @@ export function BusinessDashboardPage() {
       showToast({ type: 'error', message: 'Certification name is required.' });
       return;
     }
-    const updated = await CompanyController.saveCertification(company.id, certModal);
-    setCompany(updated);
-    setCertModal(null);
-    showToast({ type: 'success', message: 'Certification saved.' });
+    try {
+      const updated = await CompanyController.saveCertification(company.id, certModal);
+      applyCompanyUpdate(updated);
+      setCertModal(null);
+      showToast({ type: 'success', message: 'Certification saved.' });
+    } catch (err) {
+      showToast({ type: 'error', message: err?.message || 'Failed to save certification.' });
+    }
   };
 
   const handleSaveTimings = async (e) => {
     e.preventDefault();
-    const updated = await CompanyController.updateCompany(company.id, { timings: timingsDraft });
-    setCompany(updated);
-    showToast({ type: 'success', message: 'Office timings updated.' });
+    try {
+      const updated = await CompanyController.updateCompany(company.id, { timings: timingsDraft });
+      applyCompanyUpdate(updated);
+      showToast({ type: 'success', message: 'Office timings updated.' });
+    } catch (err) {
+      showToast({ type: 'error', message: err?.message || 'Failed to save office timings.' });
+    }
   };
 
   const handleEnquiryStatus = async (enquiryId, status) => {
-    await EnquiryController.changeStatus(enquiryId, status);
-    const refreshed = await EnquiryController.loadForCompany(company.id);
-    setEnquiries(refreshed);
-    if (enquiryDetail?.id === enquiryId) {
-      setEnquiryDetail((prev) => ({ ...prev, status }));
+    try {
+      await EnquiryController.changeStatus(enquiryId, status);
+      const refreshed = await EnquiryController.loadForCompany(company.id);
+      setEnquiries(refreshed);
+      if (enquiryDetail?.id === enquiryId) {
+        setEnquiryDetail((prev) => ({ ...prev, status }));
+      }
+      showToast({ type: 'success', message: `Enquiry marked as ${status.replace('_', ' ')}.` });
+    } catch (err) {
+      showToast({ type: 'error', message: err?.message || 'Failed to update enquiry status.' });
     }
-    showToast({ type: 'success', message: `Enquiry marked as ${status.replace('_', ' ')}.` });
   };
+
+  const handleResubmitListing = async () => {
+    if (!company) return;
+    try {
+      const updated = await CompanyController.resubmitCompanyForReview(company.id);
+      applyCompanyUpdate(updated);
+      showToast({
+        type: 'success',
+        title: 'Resubmitted for Review',
+        message: 'Your updated listing is back in the admin moderation queue.'
+      });
+    } catch (err) {
+      showToast({ type: 'error', message: err?.message || 'Unable to resubmit listing.' });
+    }
+  };
+
+  const unreadEnquiryCount = enquiries.filter((e) => e.status === ENQUIRY_STATUSES.NEW).length;
+
+  const isPlanExpired = (() => {
+    if (!company?.paymentPlan || company.paymentPlan === 'free' || !company.paidUntil) {
+      return false;
+    }
+    try {
+      const todayIst = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+      return String(company.paidUntil).slice(0, 10) < todayIst;
+    } catch {
+      return String(company.paidUntil).slice(0, 10) < new Date().toISOString().slice(0, 10);
+    }
+  })();
+
+  const isPromotedActive = Boolean(
+    company?.paymentPlan && company.paymentPlan !== 'free' && !isPlanExpired
+  );
 
   const navItems = [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-    { id: 'company', label: 'My Company', icon: Building2 },
+    { id: 'company', label: 'My Businesses', icon: Building2, badge: ownedCompanies.length },
+    { id: 'claims', label: 'Claim Status', icon: ShieldCheck, badge: claimRequests.length },
     { id: 'edit_profile', label: 'Edit Company Profile', icon: Edit },
     { id: 'branches', label: 'Addresses / Branches', icon: MapPin, badge: company?.branches?.length || 0 },
     { id: 'products', label: 'Products & Services', icon: Package, badge: company?.products?.length || 0 },
     { id: 'gallery', label: 'Image Gallery', icon: ImageIcon },
     { id: 'certifications', label: 'Certifications', icon: Award, badge: company?.certifications?.length || 0 },
     { id: 'timings', label: 'Office Timings', icon: Clock },
-    { id: 'enquiries', label: 'Enquiries', icon: MessageSquare, badge: enquiries.length },
+    { id: 'enquiries', label: 'Enquiries', icon: MessageSquare, badge: unreadEnquiryCount },
     { id: 'preview', label: 'Profile Preview', icon: Eye },
     { id: 'settings', label: 'Account Settings', icon: Settings }
   ];
 
   return (
-    <DashboardLayout
-      title={company ? `${company.name}` : 'Business Owner Dashboard'}
-      subtitle="Manage your Tamil Nadu company listing, catalog, branches, and customer enquiries."
-      roleLabel="Business Owner Portal"
-      navItems={navItems}
-      activeTab={activeTab}
-      onTabChange={setActiveTab}
+    <AuthGate
+      allowedRoles={[USER_ROLES.CUSTOMER, USER_ROLES.OWNER, USER_ROLES.ADMIN, 'staff']}
+      title="Business Owner Dashboard"
     >
-      {loading || !company ? (
-        <ListSkeleton count={3} />
-      ) : (
-        <>
-          {/* OVERVIEW */}
-          {activeTab === 'overview' && (
-            <>
-              <div className="stat-cards-grid">
-                <StatCard label="Total Profile Views" value={company.profileViews} icon={Eye} />
-                <StatCard label="Total Enquiries" value={enquiries.length} icon={MessageSquare} accentColor="var(--color-accent-coral)" />
-                <StatCard label="Total Products" value={company.products.length} icon={Package} />
-                <StatCard label="Profile Completion" value={`${company.completionPercentage}%`} icon={UserCheck} accentColor="var(--color-success)" />
-              </div>
+      <DashboardLayout
+        title={company ? `${company.name}` : 'Business Owner Dashboard'}
+        subtitle="Manage your Tamil Nadu company listing, catalog, branches, and customer enquiries."
+        roleLabel="Business Owner Portal"
+        navItems={navItems}
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+      >
+        {ownedCompanies.length > 1 && (
+          <div className="card card-body mb-3" style={{ padding: '0.85rem 1.15rem' }}>
+            <div className="d-flex justify-content-between align-items-center flex-wrap gap-2">
+              <label htmlFor="owner-company-select" className="text-xs fw-600 text-muted mb-0">
+                ACTIVE LISTING ({ownedCompanies.length} OWNED COMPANIES)
+              </label>
+              <select
+                id="owner-company-select"
+                className="form-control"
+                style={{ maxWidth: 360 }}
+                value={company?.id || ''}
+                onChange={(e) => {
+                  const next = ownedCompanies.find((c) => c.id === e.target.value);
+                  if (next) syncSelectedCompany(next);
+                }}
+              >
+                {ownedCompanies.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} ({c.status})
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        )}
 
-              <div className="card card-body">
-                <div className="flex-between" style={{ flexWrap: 'wrap', gap: '1rem', marginBottom: '1rem' }}>
-                  <div>
-                    <div className="text-xs text-muted fw-600">LISTING APPROVAL STATUS</div>
-                    <div className="flex-center" style={{ marginTop: '0.35rem' }}>
-                      <StatusBadge status={company.status} />
-                      {company.isVerified && <VerifiedBadge />}
+        {loading ? (
+          <ListSkeleton count={3} />
+        ) : activeTab === 'claims' ? (
+          <div className="card card-body">
+            <div className="flex-between flex-wrap gap-2 mb-3">
+              <div>
+                <h2 style={{ fontSize: '1.15rem', margin: 0 }}>Business Ownership Verification ({claimRequests.length})</h2>
+                <p className="text-xs text-muted mb-0">
+                  Pre-listed imported companies remain separate from Google accounts. Business ownership verification requires admin review or future phone OTP confirmation.
+                </p>
+              </div>
+              <Link to="/register-business" className="btn btn-outline-primary btn-sm">
+                Submit New Business
+              </Link>
+            </div>
+            {claimRequests.length === 0 ? (
+              <EmptyState
+                icon={ShieldCheck}
+                title="Ownership Verification Coming Later"
+                description="Business ownership verification for existing imported directory listings stays separate from Google account signup and is reviewed by administrators. You can submit a new business listing now if your firm is not listed."
+                action={
+                  <Link to="/register-business" className="btn btn-primary btn-sm">
+                    Register New Business
+                  </Link>
+                }
+              />
+            ) : (
+              <div className="table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Company</th>
+                      <th>Verification</th>
+                      <th>Status</th>
+                      <th>Notes</th>
+                      <th>Submitted</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {claimRequests.map((cl) => (
+                      <tr key={cl.id}>
+                        <td className="fw-600">
+                          {cl.companySlug ? (
+                            <Link to={`/company/${cl.companySlug}`}>{cl.companyName}</Link>
+                          ) : (
+                            cl.companyName
+                          )}
+                          {cl.isDisputed && (
+                            <div className="text-xs text-warning fw-600">Disputed Claim (Admin Review)</div>
+                          )}
+                        </td>
+                        <td className="text-xs">{cl.verificationMethod === 'phone_otp_match' ? 'OTP Phone Match' : 'Admin Review'}</td>
+                        <td><StatusBadge status={cl.status} /></td>
+                        <td className="text-xs text-muted">{cl.adminNotes || cl.evidenceNotes || '—'}</td>
+                        <td className="text-xs">{formatDate(cl.createdAt)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        ) : !company && activeTab !== 'settings' ? (
+          <EmptyState
+            icon={Building2}
+            title="No Business Listing Linked to Your Account"
+            description="Submit a new business for admin approval. Existing directory listings remain unchanged until business ownership verification opens later."
+            action={
+              <div className="d-flex gap-2 justify-content-center flex-wrap">
+                <Link to="/search" className="btn btn-outline-primary">
+                  Browse Existing Directory
+                </Link>
+                <Link to="/register-business" className="btn btn-primary">
+                  <Plus size={16} /> Register New Business
+                </Link>
+              </div>
+            }
+          />
+        ) : (
+          <>
+            {/* OVERVIEW */}
+            {activeTab === 'overview' && (
+              <>
+                <div className="stat-cards-grid">
+                  <StatCard label="Total Profile Views" value={company.profileViews} icon={Eye} />
+                  <StatCard
+                    label="Enquiries"
+                    value={enquiries.length}
+                    hint={unreadEnquiryCount > 0 ? `${unreadEnquiryCount} new unread` : 'All enquiries reviewed'}
+                    icon={MessageSquare}
+                    accentColor="var(--color-accent-coral)"
+                  />
+                  <StatCard
+                    label="Contact Clicks"
+                    value={clickStats.totalClicks}
+                    hint={`Call clicks: ${clickStats.callClicks} | WhatsApp clicks: ${clickStats.whatsappClicks}`}
+                    icon={UserCheck}
+                    accentColor="var(--color-primary)"
+                  />
+                  <StatCard label="Total Products" value={company.products.length} icon={Package} />
+                  <StatCard label="Profile Completion" value={`${company.completionPercentage}%`} icon={UserCheck} accentColor="var(--color-success)" />
+                </div>
+
+                {company.correctionsRequested && (
+                  <div className="alert alert-warning d-flex justify-content-between align-items-start flex-wrap gap-2" role="alert">
+                    <div className="d-flex gap-2 align-items-start">
+                      <AlertCircle size={18} style={{ flexShrink: 0, marginTop: 2 }} />
+                      <div className="small">
+                        <strong>Corrections Requested by Admin:</strong>{' '}
+                        {company.correctionNotes || company.rejectionReason}
+                      </div>
                     </div>
-                  </div>
-                  <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
-                    <Link to={`/company/${company.slug}`} className="btn btn-outline-primary btn-sm">
-                      <ExternalLink size={14} /> View Public Profile
-                    </Link>
-                    <button type="button" className="btn btn-primary btn-sm" onClick={() => setActiveTab('products')}>
-                      Manage Products
+                    <button type="button" className="btn btn-primary btn-sm" onClick={handleResubmitListing}>
+                      <RefreshCw size={14} /> Resubmit for Review
                     </button>
                   </div>
-                </div>
+                )}
+
+                {company.status === LISTING_STATUSES.PENDING && !company.correctionsRequested && (
+                  <div className="alert alert-warning d-flex gap-2 align-items-start" role="status">
+                    <AlertCircle size={18} style={{ flexShrink: 0, marginTop: 2 }} />
+                    <div className="small">
+                      <strong>Pending approval:</strong> Your business listing is saved and awaits staff/admin review before appearing in public search results.
+                    </div>
+                  </div>
+                )}
+
+                {company.status === LISTING_STATUSES.APPROVED && (
+                  <div className="alert alert-success d-flex justify-content-between align-items-center flex-wrap gap-2" role="status">
+                    <div className="d-flex gap-2 align-items-center small">
+                      <ShieldCheck size={18} style={{ flexShrink: 0 }} />
+                      <span>
+                        <strong>Live:</strong> Your business listing is approved and visible to customers in public directory search.
+                      </span>
+                    </div>
+                    <Link to={`/company/${company.slug}`} className="btn btn-outline-primary btn-sm bg-white">
+                      <ExternalLink size={14} /> View Live Listing
+                    </Link>
+                  </div>
+                )}
+
+                {company.status === LISTING_STATUSES.REJECTED && (
+                  <div className="alert alert-danger d-flex justify-content-between align-items-start flex-wrap gap-2" role="alert">
+                    <div className="d-flex gap-2 align-items-start">
+                      <AlertCircle size={18} style={{ flexShrink: 0, marginTop: 2 }} />
+                      <div className="small">
+                        <strong>Listing Rejected:</strong>{' '}
+                        {company.rejectionReason || 'Please update your company profile details and resubmit for review.'}
+                      </div>
+                    </div>
+                    <button type="button" className="btn btn-outline btn-sm" onClick={handleResubmitListing}>
+                      <RefreshCw size={14} /> Resubmit for Review
+                    </button>
+                  </div>
+                )}
+
+                {company.status === LISTING_STATUSES.SUSPENDED && (
+                  <div className="alert alert-danger d-flex gap-2 align-items-start" role="alert">
+                    <AlertCircle size={18} style={{ flexShrink: 0, marginTop: 2 }} />
+                    <div className="small">
+                      <strong>Listing Suspended:</strong>{' '}
+                      {company.rejectionReason || 'This listing is currently suspended by administrators and hidden from public search.'}
+                    </div>
+                  </div>
+                )}
+
+                <div className="card card-body">
+                  <div className="flex-between" style={{ flexWrap: 'wrap', gap: '1rem', marginBottom: '1rem' }}>
+                    <div>
+                      <div className="text-xs text-muted fw-600">LISTING, CLAIM &amp; PROMOTION STATUS</div>
+                      <div className="flex-center flex-wrap gap-2" style={{ marginTop: '0.35rem' }}>
+                        <StatusBadge status={company.status} />
+                        <span className={`badge ${company.isClaimed ? 'badge-primary' : 'badge-neutral'}`}>
+                          {company.isClaimed
+                            ? `Claimed${company.claimedAt ? ` (${formatDate(company.claimedAt)})` : ''}`
+                            : 'Unclaimed'}
+                        </span>
+                        {company.isVerified && <VerifiedBadge />}
+                        {isPromotedActive && <PaidPlanBadge paymentPlan={company.paymentPlan} />}
+                        {isPlanExpired && (
+                          <span className="badge badge-neutral">
+                            Promotion Expired ({formatDate(company.paidUntil)})
+                          </span>
+                        )}
+                      </div>
+                      {isPromotedActive && (
+                        <div className="text-xs text-primary fw-600 mt-1">
+                          {company.paidUntil
+                            ? `Promoted expiry date: ${formatDate(company.paidUntil)}`
+                            : 'Promoted placement active (no expiry date set)'}
+                        </div>
+                      )}
+                    </div>
+                    <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+                      {company.status === LISTING_STATUSES.APPROVED && (
+                        <Link to={`/company/${company.slug}`} className="btn btn-outline-primary btn-sm">
+                          <ExternalLink size={14} /> View Public Profile
+                        </Link>
+                      )}
+                      <button type="button" className="btn btn-primary btn-sm" onClick={() => setActiveTab('products')}>
+                        Manage Products
+                      </button>
+                    </div>
+                  </div>
 
                 <div style={{ marginTop: '0.75rem' }}>
                   <div className="flex-between text-xs fw-600" style={{ marginBottom: '0.35rem' }}>
@@ -344,7 +649,7 @@ export function BusinessDashboardPage() {
                         {cp.isPrimary && <span className="badge badge-primary">Primary</span>}
                       </div>
                       <div className="text-xs text-muted">{cp.designation}</div>
-                      <div className="text-xs" style={{ marginTop: 6 }}>{cp.phone} • {cp.email}</div>
+                      <div className="text-xs" style={{ marginTop: 6 }}>{[cp.phone, cp.email].filter(Boolean).join(' | ')}</div>
                       <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.75rem' }}>
                         <button type="button" className="btn btn-outline btn-sm" onClick={() => setContactModal({ ...cp })}>
                           Edit
@@ -360,7 +665,7 @@ export function BusinessDashboardPage() {
                                 message: `Remove ${cp.name} from contact persons?`,
                                 onConfirm: async () => {
                                   const updated = await CompanyController.removeContact(company.id, cp.id);
-                                  setCompany(updated);
+                                  applyCompanyUpdate(updated);
                                 }
                               })
                             }
@@ -420,11 +725,15 @@ export function BusinessDashboardPage() {
                 <KeywordTierEditor
                   keywords={company.keywords}
                   onChange={async (nextKeywords) => {
-                    const updated = await CompanyController.updateCompany(company.id, {
-                      keywords: nextKeywords
-                    });
-                    setCompany(updated);
-                    showToast({ type: 'success', message: '3-tier search keywords saved.' });
+                    try {
+                      const updated = await CompanyController.updateCompany(company.id, {
+                        keywords: nextKeywords
+                      });
+                      applyCompanyUpdate(updated);
+                      showToast({ type: 'success', message: '3-tier search keywords saved.' });
+                    } catch (err) {
+                      showToast({ type: 'error', message: err?.message || 'Could not update keywords.' });
+                    }
                   }}
                   onSuggestKeywords={async () => {
                     const draft = AIController.suggestListingDetails({
@@ -608,7 +917,7 @@ export function BusinessDashboardPage() {
                               message: `Delete branch "${br.branchLabel}"?`,
                               onConfirm: async () => {
                                 const updated = await CompanyController.removeBranch(company.id, br.id);
-                                setCompany(updated);
+                                applyCompanyUpdate(updated);
                               }
                             })
                           }
@@ -639,48 +948,62 @@ export function BusinessDashboardPage() {
                 </button>
               </div>
               <div className="grid-2">
-                {company.products.map((prod) => (
-                  <div key={prod.id} className="card card-body" style={{ display: 'flex', gap: '1rem', padding: '1rem' }}>
-                    <img
-                      src={prod.imageUrl}
-                      alt={prod.name}
-                      style={{ width: 76, height: 76, borderRadius: 6, objectFit: 'cover', flexShrink: 0, border: '1px solid var(--color-border)' }}
-                    />
-                    <div style={{ flex: 1 }}>
-                      <div className="flex-between">
-                        <span className="fw-600 text-sm">{prod.name}</span>
-                        <span className="badge badge-neutral">{prod.type}</span>
-                      </div>
-                      <div className="text-xs text-primary fw-600" style={{ margin: '0.2rem 0' }}>{prod.priceRange || 'Price on Request'}</div>
-                      <div style={{ display: 'flex', gap: '0.45rem', marginTop: '0.6rem', flexWrap: 'wrap' }}>
-                        <button type="button" className="btn btn-outline btn-sm" onClick={() => setProductPreview(prod)}>
-                          Preview
-                        </button>
-                        <button type="button" className="btn btn-outline btn-sm" onClick={() => setProductModal({ ...prod })}>
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          style={{ color: 'var(--color-danger)' }}
-                          onClick={() =>
-                            setConfirmDelete({
-                              title: 'Delete Product',
-                              message: `Remove "${prod.name}" from catalog?`,
-                              onConfirm: async () => {
-                                const updated = await CompanyController.removeProduct(company.id, prod.id);
-                                setCompany(updated);
-                              }
-                            })
-                          }
-                        >
-                          Delete
-                        </button>
+                {company.products
+                  .slice(
+                    (Math.min(productsPage, Math.max(1, Math.ceil(company.products.length / OWNER_LIST_PAGE_SIZE))) - 1) * OWNER_LIST_PAGE_SIZE,
+                    Math.min(productsPage, Math.max(1, Math.ceil(company.products.length / OWNER_LIST_PAGE_SIZE))) * OWNER_LIST_PAGE_SIZE
+                  )
+                  .map((prod) => (
+                    <div key={prod.id} className="card card-body" style={{ display: 'flex', gap: '1rem', padding: '1rem' }}>
+                      <img
+                        src={prod.imageUrl}
+                        alt={prod.name}
+                        style={{ width: 76, height: 76, borderRadius: 6, objectFit: 'cover', flexShrink: 0, border: '1px solid var(--color-border)' }}
+                      />
+                      <div style={{ flex: 1 }}>
+                        <div className="flex-between">
+                          <span className="fw-600 text-sm">{prod.name}</span>
+                          <span className="badge badge-neutral">{prod.type}</span>
+                        </div>
+                        <div className="text-xs text-primary fw-600" style={{ margin: '0.2rem 0' }}>{prod.priceRange || 'Price on Request'}</div>
+                        <div style={{ display: 'flex', gap: '0.45rem', marginTop: '0.6rem', flexWrap: 'wrap' }}>
+                          <button type="button" className="btn btn-outline btn-sm" onClick={() => setProductPreview(prod)}>
+                            Preview
+                          </button>
+                          <button type="button" className="btn btn-outline btn-sm" onClick={() => setProductModal({ ...prod })}>
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            style={{ color: 'var(--color-danger)' }}
+                            onClick={() =>
+                              setConfirmDelete({
+                                title: 'Delete Product',
+                                message: `Remove "${prod.name}" from catalog?`,
+                                onConfirm: async () => {
+                                  const updated = await CompanyController.removeProduct(company.id, prod.id);
+                                  applyCompanyUpdate(updated);
+                                }
+                              })
+                            }
+                          >
+                            Delete
+                          </button>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))}
+                  ))}
               </div>
+              <Pagination
+                page={Math.min(productsPage, Math.max(1, Math.ceil(company.products.length / OWNER_LIST_PAGE_SIZE)))}
+                totalPages={Math.max(1, Math.ceil(company.products.length / OWNER_LIST_PAGE_SIZE))}
+                totalCount={company.products.length}
+                pageSize={OWNER_LIST_PAGE_SIZE}
+                itemLabel="items"
+                onPageChange={setProductsPage}
+                compact
+              />
             </div>
           )}
 
@@ -697,13 +1020,13 @@ export function BusinessDashboardPage() {
                       <Upload size={14} /> Replace Logo
                       <input
                         type="file"
-                        accept="image/*"
+                        accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
                         hidden
                         onChange={(e) =>
                           handleFileUpload(e.target.files?.[0], async (url) => {
                             const updated = await CompanyController.updateCompany(company.id, { logoUrl: url });
-                            setCompany(updated);
-                            showToast({ type: 'success', message: 'Logo updated in session.' });
+                            applyCompanyUpdate(updated);
+                            showToast({ type: 'success', message: 'Logo updated.' });
                           })
                         }
                       />
@@ -719,12 +1042,12 @@ export function BusinessDashboardPage() {
                       <Upload size={14} /> Replace Cover
                       <input
                         type="file"
-                        accept="image/*"
+                        accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
                         hidden
                         onChange={(e) =>
                           handleFileUpload(e.target.files?.[0], async (url) => {
                             const updated = await CompanyController.updateCompany(company.id, { coverUrl: url });
-                            setCompany(updated);
+                            applyCompanyUpdate(updated);
                             showToast({ type: 'success', message: 'Cover banner updated.' });
                           })
                         }
@@ -740,14 +1063,14 @@ export function BusinessDashboardPage() {
                   <Plus size={14} /> Add Gallery Image
                   <input
                     type="file"
-                    accept="image/*"
+                    accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
                     hidden
                     onChange={(e) =>
                       handleFileUpload(e.target.files?.[0], async (url) => {
                         const updated = await CompanyController.updateCompany(company.id, {
                           galleryImages: [...company.galleryImages, url]
                         });
-                        setCompany(updated);
+                        applyCompanyUpdate(updated);
                         showToast({ type: 'success', message: 'Image added to gallery.' });
                       })
                     }
@@ -769,10 +1092,15 @@ export function BusinessDashboardPage() {
                         className="btn btn-ghost btn-sm"
                         style={{ color: 'var(--color-danger)' }}
                         onClick={async () => {
-                          const updated = await CompanyController.updateCompany(company.id, {
-                            galleryImages: company.galleryImages.filter((_, i) => i !== idx)
-                          });
-                          setCompany(updated);
+                          try {
+                            const updated = await CompanyController.updateCompany(company.id, {
+                              galleryImages: company.galleryImages.filter((_, i) => i !== idx)
+                            });
+                            applyCompanyUpdate(updated);
+                            showToast({ type: 'success', message: 'Gallery photo removed.' });
+                          } catch (err) {
+                            showToast({ type: 'error', message: err?.message || 'Failed to remove gallery photo.' });
+                          }
                         }}
                       >
                         <Trash2 size={14} /> Remove
@@ -803,7 +1131,7 @@ export function BusinessDashboardPage() {
                 {company.certifications.map((cert) => (
                   <div key={cert.id} className="card card-body" style={{ padding: '1rem' }}>
                     <div className="fw-600">{cert.name}</div>
-                    <div className="text-xs text-muted">{cert.issuingAuthority} • #{cert.certificateNumber}</div>
+                    <div className="text-xs text-muted">{cert.issuingAuthority}, #{cert.certificateNumber}</div>
                     <div className="text-xs text-muted" style={{ margin: '0.35rem 0 0.75rem' }}>
                       Valid: {formatDate(cert.issueDate)} – {formatDate(cert.expiryDate)}
                     </div>
@@ -830,7 +1158,7 @@ export function BusinessDashboardPage() {
                             message: `Remove ${cert.name}?`,
                             onConfirm: async () => {
                               const updated = await CompanyController.removeCertification(company.id, cert.id);
-                              setCompany(updated);
+                              applyCompanyUpdate(updated);
                             }
                           })
                         }
@@ -913,7 +1241,14 @@ export function BusinessDashboardPage() {
           {/* ENQUIRIES */}
           {activeTab === 'enquiries' && (
             <div className="card card-body">
-              <h2 style={{ fontSize: '1.15rem', marginBottom: '1rem' }}>Customer Enquiries ({enquiries.length})</h2>
+              <div className="flex-between flex-wrap gap-2" style={{ marginBottom: '1rem' }}>
+                <h2 style={{ fontSize: '1.15rem', margin: 0 }}>
+                  Customer Enquiries ({enquiries.length})
+                </h2>
+                <span className={`badge ${unreadEnquiryCount > 0 ? 'badge-primary' : 'badge-neutral'}`}>
+                  {unreadEnquiryCount} Unread (New first)
+                </span>
+              </div>
               <div className="table-wrap">
                 <table className="data-table">
                   <thead>
@@ -928,65 +1263,79 @@ export function BusinessDashboardPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {enquiries.map((enq) => (
-                      <tr key={enq.id}>
-                        <td className="fw-600">{enq.customerName}</td>
-                        <td>
-                          <div className="text-xs">{enq.phone}</div>
-                          <div className="text-xs text-muted">{enq.email}</div>
-                        </td>
-                        <td style={{ maxWidth: 240 }}>
-                          <div className="fw-600 text-xs">{enq.subject}</div>
-                          <div className="text-xs text-muted">{enq.message.slice(0, 70)}...</div>
-                        </td>
-                        <td>
-                          <AILeadBadge
-                            priority={enq.aiPriority || 'Standard'}
-                            score={enq.aiLeadScore ?? 50}
-                          />
-                          <div className="d-flex flex-wrap gap-1 mt-1">
-                            {(enq.aiTags || []).slice(0, 2).map((tag) => (
-                              <span
-                                key={tag}
-                                className="text-xs"
-                                style={{
-                                  backgroundColor: '#F2F2F2',
-                                  padding: '0.08rem 0.4rem',
-                                  borderRadius: 4,
-                                  color: 'var(--color-text-secondary)'
-                                }}
+                    {enquiries
+                      .slice(
+                        (Math.min(enquiriesPage, Math.max(1, Math.ceil(enquiries.length / OWNER_LIST_PAGE_SIZE))) - 1) * OWNER_LIST_PAGE_SIZE,
+                        Math.min(enquiriesPage, Math.max(1, Math.ceil(enquiries.length / OWNER_LIST_PAGE_SIZE))) * OWNER_LIST_PAGE_SIZE
+                      )
+                      .map((enq) => (
+                        <tr key={enq.id}>
+                          <td className="fw-600">{enq.customerName}</td>
+                          <td>
+                            <div className="text-xs">{enq.phone}</div>
+                            <div className="text-xs text-muted">{enq.email}</div>
+                          </td>
+                          <td style={{ maxWidth: 240 }}>
+                            <div className="fw-600 text-xs">{enq.subject}</div>
+                            <div className="text-xs text-muted">{enq.message.slice(0, 70)}...</div>
+                          </td>
+                          <td>
+                            <AILeadBadge
+                              priority={enq.aiPriority || 'Standard'}
+                              score={enq.aiLeadScore ?? 50}
+                            />
+                            <div className="d-flex flex-wrap gap-1 mt-1">
+                              {(enq.aiTags || []).slice(0, 2).map((tag) => (
+                                <span
+                                  key={tag}
+                                  className="text-xs"
+                                  style={{
+                                    backgroundColor: '#F2F2F2',
+                                    padding: '0.08rem 0.4rem',
+                                    borderRadius: 4,
+                                    color: 'var(--color-text-secondary)'
+                                  }}
+                                >
+                                  {tag}
+                                </span>
+                              ))}
+                            </div>
+                          </td>
+                          <td>{formatDate(enq.createdAt)}</td>
+                          <td><StatusBadge status={enq.status} /></td>
+                          <td>
+                            <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                              <button type="button" className="btn btn-outline btn-sm" onClick={() => setEnquiryDetail(enq)}>
+                                Details
+                              </button>
+                              <select
+                                className="form-control"
+                                style={{ width: 'auto', padding: '0.25rem 0.45rem', fontSize: '0.78rem' }}
+                                value={enq.status}
+                                onChange={(e) => handleEnquiryStatus(enq.id, e.target.value)}
+                                aria-label="Update enquiry status"
                               >
-                                {tag}
-                              </span>
-                            ))}
-                          </div>
-                        </td>
-                        <td>{formatDate(enq.createdAt)}</td>
-                        <td><StatusBadge status={enq.status} /></td>
-                        <td>
-                          <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-                            <button type="button" className="btn btn-outline btn-sm" onClick={() => setEnquiryDetail(enq)}>
-                              Details
-                            </button>
-                            <select
-                              className="form-control"
-                              style={{ width: 'auto', padding: '0.25rem 0.45rem', fontSize: '0.78rem' }}
-                              value={enq.status}
-                              onChange={(e) => handleEnquiryStatus(enq.id, e.target.value)}
-                              aria-label="Update enquiry status"
-                            >
-                              <option value={ENQUIRY_STATUSES.NEW}>New</option>
-                              <option value={ENQUIRY_STATUSES.CONTACTED}>Contacted</option>
-                              <option value={ENQUIRY_STATUSES.IN_PROGRESS}>In Progress</option>
-                              <option value={ENQUIRY_STATUSES.CLOSED}>Closed</option>
-                            </select>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
+                                <option value={ENQUIRY_STATUSES.NEW}>New</option>
+                                <option value={ENQUIRY_STATUSES.CONTACTED}>Contacted</option>
+                                <option value={ENQUIRY_STATUSES.IN_PROGRESS}>In Progress</option>
+                                <option value={ENQUIRY_STATUSES.CLOSED}>Closed</option>
+                              </select>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
                   </tbody>
                 </table>
               </div>
+              <Pagination
+                page={Math.min(enquiriesPage, Math.max(1, Math.ceil(enquiries.length / OWNER_LIST_PAGE_SIZE)))}
+                totalPages={Math.max(1, Math.ceil(enquiries.length / OWNER_LIST_PAGE_SIZE))}
+                totalCount={enquiries.length}
+                pageSize={OWNER_LIST_PAGE_SIZE}
+                itemLabel="enquiries"
+                onPageChange={setEnquiriesPage}
+                compact
+              />
             </div>
           )}
 
@@ -1009,13 +1358,13 @@ export function BusinessDashboardPage() {
                   <div>
                     <h3 style={{ margin: 0 }}>{company.name}</h3>
                     <div className="text-sm text-muted">
-                      {company.primaryBranch.city}, {company.primaryBranch.district} • {company.businessType}
+                      {company.primaryBranch.city}, {company.primaryBranch.district} | {company.businessType}
                     </div>
                   </div>
                 </div>
                 <p className="text-sm">{company.shortProfile}</p>
                 <div className="text-xs text-muted">
-                  Products: {company.products.length} • Branches: {company.branches.length} • Certifications: {company.certifications.length}
+                  Products: {company.products.length} | Branches: {company.branches.length} | Certifications: {company.certifications.length}
                 </div>
               </div>
             </div>
@@ -1028,11 +1377,28 @@ export function BusinessDashboardPage() {
               <form
                 onSubmit={async (e) => {
                   e.preventDefault();
-                  await updateProfile(ownerSettings);
-                  showToast({ type: 'success', message: 'Account settings updated in session.' });
+                  try {
+                    await updateProfile(ownerSettings);
+                    showToast({ type: 'success', message: 'Account settings updated.' });
+                  } catch (err) {
+                    showToast({ type: 'error', message: err?.message || 'Failed to update account settings.' });
+                  }
                 }}
                 style={{ maxWidth: 460 }}
               >
+                <div className="form-group">
+                  <label className="form-label">Google Account Email</label>
+                  <input
+                    type="email"
+                    className="form-control"
+                    value={user?.email || ''}
+                    readOnly
+                    disabled
+                  />
+                  <div className="text-xs text-muted mt-1">
+                    Verified by Google Sign-In.
+                  </div>
+                </div>
                 <div className="form-group">
                   <label className="form-label">Owner Name</label>
                   <input
@@ -1043,15 +1409,21 @@ export function BusinessDashboardPage() {
                   />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Mobile Number</label>
+                  <label className="form-label">Contact Mobile Number (Optional)</label>
                   <input
                     type="tel"
                     className="form-control"
                     value={ownerSettings.mobile}
                     onChange={(e) => setOwnerSettings((p) => ({ ...p, mobile: e.target.value }))}
+                    placeholder="10-digit Indian mobile (e.g. 9842211002)"
                   />
+                  <div className="text-xs text-muted mt-1">
+                    Optional +91 callback number for your owner profile.
+                  </div>
                 </div>
-                <button type="submit" className="btn btn-primary">Save Settings (Demo)</button>
+                <button type="submit" className="btn btn-primary">
+                  {isLiveBackend ? 'Save Settings' : 'Save Settings (Demo)'}
+                </button>
               </form>
             </div>
           )}
@@ -1282,7 +1654,7 @@ export function BusinessDashboardPage() {
                 <Upload size={14} /> Upload Image
                 <input
                   type="file"
-                  accept="image/*"
+                  accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
                   hidden
                   onChange={(e) =>
                     handleFileUpload(e.target.files?.[0], (url) => setProductModal((p) => ({ ...p, imageUrl: url })))
@@ -1388,7 +1760,7 @@ export function BusinessDashboardPage() {
             <div className="flex-between" style={{ marginBottom: '0.75rem' }}>
               <div>
                 <div className="fw-600">{enquiryDetail.customerName}</div>
-                <div className="text-xs text-muted">{enquiryDetail.phone} • {enquiryDetail.email}</div>
+                <div className="text-xs text-muted">{[enquiryDetail.phone, enquiryDetail.email].filter(Boolean).join(' | ')}</div>
               </div>
               <StatusBadge status={enquiryDetail.status} />
             </div>
@@ -1418,7 +1790,14 @@ export function BusinessDashboardPage() {
         message={confirmDelete?.message}
         confirmLabel="Delete"
         confirmVariant="btn-danger"
-        onConfirm={() => confirmDelete?.onConfirm()}
+        onConfirm={async () => {
+          try {
+            await confirmDelete?.onConfirm();
+            setConfirmDelete(null);
+          } catch (err) {
+            showToast({ type: 'error', message: err?.message || 'Delete operation failed.' });
+          }
+        }}
       />
 
       <ImageLightboxModal
@@ -1427,6 +1806,7 @@ export function BusinessDashboardPage() {
         imageUrl={lightbox?.url}
         caption={lightbox?.caption}
       />
-    </DashboardLayout>
+      </DashboardLayout>
+    </AuthGate>
   );
 }

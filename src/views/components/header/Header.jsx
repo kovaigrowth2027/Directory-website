@@ -1,17 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
-  LogIn,
   LogOut,
   Menu,
-  Plus,
-  TrendingUp,
+  PlusCircle,
   User,
-  UserPlus,
   X
 } from 'lucide-react';
 import { useAuth } from '../../../hooks/useAuth';
 import { USER_ROLES } from '../../../utils/constants';
+import { BrandMark } from '../common/BrandMark';
 import './Header.css';
 
 export function Header() {
@@ -20,26 +18,37 @@ export function Header() {
   const location = useLocation();
 
   const [menuOpen, setMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
     setMenuOpen(false);
   }, [location.pathname, location.search]);
 
-  const dashboardRoute =
-    user?.role === USER_ROLES.ADMIN
-      ? '/admin'
-      : user?.role === USER_ROLES.OWNER
-      ? '/business-dashboard'
-      : '/dashboard';
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 10);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  // Role flags come strictly from profiles.role (never business_type)
+  const isStaffOrAdmin =
+    user?.role === USER_ROLES.ADMIN || user?.role === USER_ROLES.STAFF;
+  const isOwner = user?.role === USER_ROLES.OWNER;
+  const dashboardRoute = isStaffOrAdmin
+    ? '/admin'
+    : isOwner
+    ? '/business-dashboard'
+    : '/dashboard';
 
   return (
-    <header className="site-header">
+    <header className={`site-header ${scrolled ? 'scrolled' : ''}`}>
       <div className="container header-main-row">
         <Link to="/" className="brand-logo" aria-label="KovaiGrowth Home">
-          <span className="brand-mark">KG</span>
+          <BrandMark size={24} />
           <div>
-            <span className="brand-name">KovaiGrowth</span>
-            <span className="brand-sub">Coimbatore Business Directory</span>
+            <span className="brand-name">
+              Kovai<span className="brand-text-highlight">Growth</span>
+            </span>
           </div>
         </Link>
 
@@ -47,21 +56,61 @@ export function Header() {
           <NavLink to="/" end className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
             Home
           </NavLink>
-          <NavLink to="/search" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
-            Browse Listings
-          </NavLink>
           <NavLink to="/categories" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
             Categories
           </NavLink>
-          <NavLink to="/leads" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
-            Leads
+          <NavLink to="/search" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+            Explore Businesses
           </NavLink>
+          <NavLink to="/about" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+            About Us
+          </NavLink>
+          <NavLink to="/contact" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+            Contact
+          </NavLink>
+          {isOwner && (
+            <NavLink to="/business-dashboard" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+              Business Dashboard
+            </NavLink>
+          )}
+          {isStaffOrAdmin && (
+            <NavLink to="/admin" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+              Admin
+            </NavLink>
+          )}
         </nav>
 
         <div className="header-actions">
-          <Link to="/register-business" className="btn btn-accent btn-sm hide-mobile">
-            <Plus size={15} />
-            Add Business
+          {user ? (
+            <div className="d-flex align-items-center gap-2 hide-mobile">
+              <Link to={dashboardRoute} className="header-account-pill">
+                <User size={14} className="text-primary" />
+                <span>
+                  {(user.fullName || user.email || 'Account').trim().split(' ')[0].split('@')[0]}
+                </span>
+              </Link>
+              <button
+                type="button"
+                className="header-signout-btn"
+                onClick={() => {
+                  logout();
+                  navigate('/');
+                }}
+              >
+                <LogOut size={14} />
+                <span>Sign Out</span>
+              </button>
+            </div>
+          ) : (
+            <Link to="/login" className="header-auth-link hide-mobile">
+              <User size={15} />
+              <span>Login / Sign Up</span>
+            </Link>
+          )}
+
+          <Link to="/register-business" className="btn btn-primary btn-sm header-cta-btn hide-mobile">
+            <PlusCircle size={15} />
+            List Your Business
           </Link>
 
           <button
@@ -75,74 +124,6 @@ export function Header() {
         </div>
       </div>
 
-      {/* Second Header Bar: Want to grow your business (left) & Sign Up + Log In (right) */}
-      <div className="header-secondary-bar">
-        <div className="container header-secondary-inner">
-          <div className="area-quick-links">
-            <Link
-              to="/register-business"
-              className="d-inline-flex align-items-center gap-2 fw-600"
-              style={{ color: 'var(--color-primary)', fontSize: '0.84rem' }}
-            >
-              <TrendingUp size={15} style={{ color: 'var(--color-green)' }} />
-              <span>Want to grow your business?</span>
-            </Link>
-          </div>
-
-          <div className="second-header-actions">
-            {user ? (
-              <div className="d-flex align-items-center gap-2 flex-wrap">
-                <Link
-                  to={dashboardRoute}
-                  className="btn btn-outline btn-sm bg-white"
-                  style={{ padding: '0.26rem 0.78rem', fontSize: '0.78rem', minHeight: 'auto' }}
-                >
-                  <User size={13} className="text-primary" />
-                  <span>{user.fullName.split(' ')[0]} • Profile</span>
-                </Link>
-                <button
-                  type="button"
-                  className="btn btn-outline btn-sm bg-white"
-                  style={{
-                    padding: '0.26rem 0.78rem',
-                    fontSize: '0.78rem',
-                    minHeight: 'auto',
-                    color: 'var(--color-danger)',
-                    borderColor: 'rgba(185, 28, 28, 0.25)'
-                  }}
-                  onClick={() => {
-                    logout();
-                    navigate('/');
-                  }}
-                >
-                  <LogOut size={13} />
-                  <span>Sign Out</span>
-                </button>
-              </div>
-            ) : (
-              <div className="d-flex align-items-center gap-2">
-                <Link
-                  to="/register"
-                  className="btn btn-outline btn-sm"
-                  style={{ padding: '0.26rem 0.78rem', fontSize: '0.78rem', minHeight: 'auto' }}
-                >
-                  <UserPlus size={13} />
-                  Sign Up
-                </Link>
-                <Link
-                  to="/login"
-                  className="btn btn-primary btn-sm"
-                  style={{ padding: '0.26rem 0.78rem', fontSize: '0.78rem', minHeight: 'auto' }}
-                >
-                  <LogIn size={13} />
-                  Log In
-                </Link>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
       {menuOpen && (
         <div
           className="mobile-drawer-overlay"
@@ -153,7 +134,9 @@ export function Header() {
         >
           <div className="mobile-drawer" onClick={(e) => e.stopPropagation()}>
             <div className="flex-between" style={{ paddingBottom: '0.75rem', borderBottom: '1px solid var(--color-border)' }}>
-              <span className="brand-name">KovaiGrowth</span>
+              <span className="brand-name">
+                Kovai<span className="brand-text-highlight">Growth</span>
+              </span>
               <button
                 type="button"
                 className="btn btn-ghost btn-sm"
@@ -167,20 +150,36 @@ export function Header() {
             <NavLink to="/" end className="nav-link" onClick={() => setMenuOpen(false)}>
               Home
             </NavLink>
-            <NavLink to="/search" className="nav-link" onClick={() => setMenuOpen(false)}>
-              Browse Listings
-            </NavLink>
             <NavLink to="/categories" className="nav-link" onClick={() => setMenuOpen(false)}>
               Categories
+            </NavLink>
+            <NavLink to="/search" className="nav-link" onClick={() => setMenuOpen(false)}>
+              Explore Businesses
             </NavLink>
             <NavLink to="/leads" className="nav-link" onClick={() => setMenuOpen(false)}>
               Leads
             </NavLink>
+            <NavLink to="/about" className="nav-link" onClick={() => setMenuOpen(false)}>
+              About Us
+            </NavLink>
+            <NavLink to="/contact" className="nav-link" onClick={() => setMenuOpen(false)}>
+              Contact
+            </NavLink>
+            {isOwner && (
+              <NavLink to="/business-dashboard" className="nav-link" onClick={() => setMenuOpen(false)}>
+                Business Dashboard
+              </NavLink>
+            )}
+            {isStaffOrAdmin && (
+              <NavLink to="/admin" className="nav-link" onClick={() => setMenuOpen(false)}>
+                Admin
+              </NavLink>
+            )}
 
             <hr style={{ border: 'none', borderTop: '1px solid var(--color-border)', margin: '0.5rem 0' }} />
 
-            <Link to="/register-business" className="btn btn-accent" onClick={() => setMenuOpen(false)}>
-              <Plus size={16} /> Add Business
+            <Link to="/register-business" className="btn btn-primary" onClick={() => setMenuOpen(false)}>
+              <PlusCircle size={16} /> List Your Business
             </Link>
 
             {user ? (
@@ -203,11 +202,8 @@ export function Header() {
               </div>
             ) : (
               <div className="d-flex flex-column gap-2">
-                <Link to="/register" className="btn btn-outline" onClick={() => setMenuOpen(false)}>
-                  Sign Up
-                </Link>
-                <Link to="/login" className="btn btn-primary" onClick={() => setMenuOpen(false)}>
-                  Log In
+                <Link to="/login" className="btn btn-outline" onClick={() => setMenuOpen(false)}>
+                  Login / Sign Up
                 </Link>
               </div>
             )}

@@ -1,5 +1,3 @@
-import { COIMBATORE_AREAS } from '../utils/constants';
-
 /**
  * Natural-language query intent parser & semantic keyword matcher (Frontend Phase 1).
  * Structured so Phase 2 can invoke Supabase pgvector / LLM intent extraction without UI edits.
@@ -37,6 +35,11 @@ function hasWholeTerm(text, term) {
 
 export const aiSearchService = {
   parseSearchIntent(rawQuery = '', allCategories = []) {
+    // TODO: Future server-side AI upgrade — call a Supabase Edge Function here:
+    //   const { data } = await supabase.functions.invoke('ai-search-intent', {
+    //     body: { query: rawQuery, categoryIds: allCategories.map((c) => c.id) }
+    //   });
+    // Keeping deterministic local keyword & area extraction below for fast zero-cost launch.
     const clean = String(rawQuery || '').trim();
     const lower = clean.toLowerCase();
 
@@ -55,16 +58,8 @@ export const aiSearchService = {
       };
     }
 
-    // 1. Detect Coimbatore locality mentions
-    let extractedArea = '';
-    for (const area of COIMBATORE_AREAS) {
-      const nameLow = area.name.toLowerCase();
-      const shortWord = nameLow.split(' ')[0];
-      if (lower.includes(nameLow) || (shortWord.length > 3 && lower.includes(shortWord))) {
-        extractedArea = area.name;
-        break;
-      }
-    }
+    // 1. Area extraction disabled (location search & filters removed per dual-search spec)
+    const extractedArea = '';
 
     // 2. Detect quality/urgency modifiers
     const wantsCertified = /\b(iso|certified|fssai|gots|bis|ibr|verified)\b/i.test(lower);
@@ -151,8 +146,7 @@ export const aiSearchService = {
 
     const domainTokens = tokens.filter(
       (t) =>
-        !/^(iso|certified|fssai|gots|bis|ibr|verified|open|now|urgent|today|24x7|top|best|trusted|rated)$/i.test(t) &&
-        (!intent.extractedArea || !intent.extractedArea.toLowerCase().includes(t))
+        !/^(iso|certified|fssai|gots|bis|ibr|verified|open|now|urgent|today|24x7|top|best|trusted|rated)$/i.test(t)
     );
 
     const matchKeywordList = (list = [], tierName, tierWeight, basePoints) => {
@@ -216,23 +210,7 @@ export const aiSearchService = {
 
     const hasDomainMatch = score > 0 || domainTokens.length === 0;
 
-    // 5. Coimbatore Area Intent Match (only boost if domain matches or query was area-only)
-    if (intent.extractedArea && hasDomainMatch) {
-      const areaLow = intent.extractedArea.toLowerCase();
-      const areaHit = company.branches.some(
-        (b) =>
-          b.city.toLowerCase().includes(areaLow) ||
-          b.area.toLowerCase().includes(areaLow)
-      );
-      if (areaHit) {
-        score += 15;
-        matchReasons.push(`Area: ${intent.extractedArea}`);
-      } else {
-        score -= 8;
-      }
-    }
-
-    // 6. Certification Intent Match
+    // 5. Certification Intent Match
     if (
       hasDomainMatch &&
       intent.wantsCertified &&

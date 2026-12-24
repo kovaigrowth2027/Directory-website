@@ -19,9 +19,14 @@ export const TN_CITIES = [
 export const COIMBATORE_AREAS = TN_CITIES;
 
 export const BUSINESS_TYPES = [
+  'Business',
+  'Business / Supplier',
   'Manufacturer',
-  'Supplier / Wholesaler',
+  'Retailer',
+  'Wholesaler / Distributor',
   'Service Provider',
+  'Company',
+  'Supplier / Wholesaler',
   'Exporter / Importer',
   'Distributor / Dealer',
   'Professional Consultant'
@@ -44,6 +49,7 @@ export const ENQUIRY_STATUSES = {
 export const USER_ROLES = {
   CUSTOMER: 'customer',
   OWNER: 'owner',
+  STAFF: 'staff',
   ADMIN: 'admin'
 };
 
@@ -71,12 +77,12 @@ export const DAYS_OF_WEEK = [
 ];
 
 export const POPULAR_SEARCHES = [
-  'Machineries - Textiles',
-  'Garments Mfrs.',
-  'Hospitals',
-  'Automobiles',
+  'Textile & Garments',
+  'Engineering & Industrial',
+  'Jewellery',
   'Building Materials',
-  'Textiles'
+  'Electrical & Electronics',
+  'Healthcare & Medical'
 ];
 
 export const DEFAULT_TIMINGS = [
@@ -87,4 +93,18 @@ export const DEFAULT_TIMINGS = [
   { day: 'Friday', openTime: '09:00', closeTime: '18:30', isClosed: false },
   { day: 'Saturday', openTime: '09:00', closeTime: '14:00', isClosed: false },
   { day: 'Sunday', openTime: '00:00', closeTime: '00:00', isClosed: true }
+];
+
+export const REFERRAL_SOURCE_OPTIONS = [
+  'Friends & Family',
+  'WhatsApp',
+  'Instagram',
+  'Facebook',
+  'Google Search',
+  'Google Play Store',
+  'Business Referral',
+  'Newspaper / Magazine',
+  'Field Staff Visit',
+  'Telecaller / Phone Call',
+  'Other'
 ];

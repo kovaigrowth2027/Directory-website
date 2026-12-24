@@ -238,7 +238,7 @@ export const categoriesData = [
     name: 'Hobbies & Training',
     slug: 'hobbies-training',
     parentId: null,
-    iconName: 'Sparkles',
+    iconName: 'Compass',
     description: 'Vocational workshops, robotics & coding clubs, fitness, photography, and skill training.',
     subcategories: []
   },
